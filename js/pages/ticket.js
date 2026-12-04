@@ -85,7 +85,7 @@ WP.ticketBuilder = function (main, opts = {}) {
       <h1>${edited ? 'Ticket updated' : 'You\'re in'}</h1>
       <p>${esc(p.name)} · ticket <code>${esc(t.id)}</code></p>
       <p class="muted">${edited ? 'Your new picks are saved.' : fmt.ugx(p.entryFee) + ' simulated entry recorded in your wallet ledger.'} You can edit until ${fmt.when(p.lockAt)}.</p>
-      <div class="demo-note" style="text-align:left;margin:14px 0">${WP.icon('info')}<span><strong>Demo only — no real money or payable prizes.</strong></span></div>
+      <div class="demo-note" style="text-align:left;margin:14px 0">${WP.icon('info')}<span><strong>Play money only.</strong> No real money is taken and prizes are not payable.</span></div>
       <div class="row center"><a class="btn primary" href="tickets.html#${esc(t.id)}">View ticket</a><button class="btn ghost" id="share">${WP.icon('share')} Share pool</button><a class="btn ghost" href="pools.html">More pools</a></div>
     </section>`;
     main.querySelector('#share').onclick = () => WP.copy(WP.link('pool.html#' + p.id));

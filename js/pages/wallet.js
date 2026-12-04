@@ -18,7 +18,7 @@ WP.page('wallet.html', main => {
       <div class="walletcard"><span class="wm">DEMO</span>
         <div class="row between"><span style="font-weight:700;color:var(--gold-2)">Simulated balance</span>${WP.sampleTag('Not real money')}</div>
         <div class="amt">${fmt.ugx(bal)}</div>
-        <p style="color:#C9D3E3;margin:0">Demo only — no real money or payable prizes. Simulated balances can't be withdrawn, transferred or exchanged for anything of value.</p>
+        <p style="color:#C9D3E3;margin:0">Play money only. Simulated balances can't be withdrawn, transferred or exchanged for anything of value.</p>
       </div>
       <div class="stats">
         <div class="stat"><small>Entries paid</small><b>${fmt.ugx(-sum(['entry']))}</b></div>
@@ -32,12 +32,12 @@ WP.page('wallet.html', main => {
         </tbody></table></div></section>
     </div>
     <aside class="sticky stack-gap">
-      <section class="card"><h3>Demo funds</h3><p class="fine">Top up or reset your simulated balance at any time. Cap: ${fmt.ugx(C.demo.maxBalance)}.</p>
-        <div class="row"><button class="btn primary" id="top">${WP.icon('plus')} Add ${fmt.ugx(C.demo.topUpAmount)} demo credit</button><button class="btn ghost" id="reset">Reset to ${fmt.ugx(C.demo.startingBalance)}</button></div></section>
+      <section class="card"><h3>Add play money</h3><p class="fine">Top up your simulated balance at any time${WP.db.live ? '' : ', or reset it'}. Cap: ${fmt.ugx(C.demo.maxBalance)}.</p>
+        <div class="row"><button class="btn primary" id="top">${WP.icon('plus')} Add ${fmt.ugx(C.demo.topUpAmount)} play money</button>${WP.db.live ? '' : `<button class="btn ghost" id="reset">Reset to ${fmt.ugx(C.demo.startingBalance)}</button>`}</div></section>
       <section class="card" id="withdraw"><h3>Withdraw</h3><p class="fine">Preview only. Withdrawals stay switched off until the platform is licensed and connected to an approved payment provider.</p>
         <div class="field"><label for="wa">Amount to withdraw (UGX)</label><input id="wa" inputmode="numeric" value="${Math.max(0, bal)}"></div>
         <div id="wd" aria-live="polite"></div>
-        <button class="btn primary block" disabled aria-disabled="true">Withdraw (unavailable in demo)</button></section>
+        <button class="btn primary block" disabled aria-disabled="true">Withdrawals are switched off</button></section>
       <section class="card"><h3>Deposit</h3><p class="fine">Real deposits are switched off in the demo.</p>
         <div class="row"><button class="btn ghost" disabled aria-disabled="true" title="Unavailable in demo">Deposit (unavailable)</button></div>
         <p class="fine">Payment provider: <b>${esc(C.payments.provider === 'none' ? 'not connected' : C.payments.provider)}</b>. We never store card details.</p></section>
@@ -47,6 +47,6 @@ WP.page('wallet.html', main => {
     main.querySelector('#wd').innerHTML = `<div class="bd"><div class="bd-row"><span>Amount withdrawn from balance</span><b>${fmt.ugx(w.amount)}</b></div><div class="bd-row minus"><span>Platform fee (${fmt.pct(w.feeBps)} of amount withdrawn)</span><b>${fmt.ugx(-w.fee)}</b></div><div class="bd-row total"><span>You would receive</span><b>${fmt.ugx(w.net)}</b></div></div>${raw > bal ? '<p class="form-err">That is more than your balance.</p>' : ''}<p class="fine">Plus any taxes or deductions the law requires. <strong>Demo only — no real money or payable prizes.</strong></p>`; };
   main.querySelector('#wa').addEventListener('input', wd); wd();
   main.querySelector('#flt').onchange = e => { main.dataset.f = e.target.value; WP.redraw(); };
-  main.querySelector('#top').onclick = () => WP.run(() => api.demoTopUp()).then(a => { if (a) { WP.toast(fmt.ugx(a) + ' demo credit added', 'ok'); WP.refresh(); } });
-  main.querySelector('#reset').onclick = () => WP.confirm('Reset demo balance?', `<p>Your simulated balance goes back to ${fmt.ugx(C.demo.startingBalance)}. The adjustment is recorded in the ledger.</p>`, 'Reset balance', () => WP.run(() => api.resetBalance()).then(r => { if (r !== undefined) { WP.toast('Balance reset', 'ok'); WP.refresh(); } }));
+  main.querySelector('#top').onclick = () => WP.run(() => api.demoTopUp()).then(a => { if (a) { WP.toast(fmt.ugx(a) + ' play money added', 'ok'); WP.refresh(); } });
+  if (main.querySelector('#reset')) main.querySelector('#reset').onclick = () => WP.confirm('Reset demo balance?', `<p>Your simulated balance goes back to ${fmt.ugx(C.demo.startingBalance)}. The adjustment is recorded in the ledger.</p>`, 'Reset balance', () => WP.run(() => api.resetBalance()).then(r => { if (r !== undefined) { WP.toast('Balance reset', 'ok'); WP.refresh(); } }));
 });

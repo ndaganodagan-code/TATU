@@ -30,7 +30,7 @@ WP.page('tickets.html', main => {
       <div class="stat"><small>Fixtures</small><b>${fx.length}${s.voided ? ' (' + s.voided + ' void)' : ''}</b></div>
       <div class="stat"><small>Entry (simulated)</small><b>${fmt.ugx(p.entryFee)}</b></div>
       <div class="stat"><small>${win ? 'Simulated payout' : 'Status'}</small><b class="${win ? 'gold' : ''}">${win ? fmt.ugx(win.amount) : esc(fmt.statusLabel(st))}</b></div></div>
-    ${!p.settlement && !E.canEnter(st) ? '<p class="demo-note">' + WP.icon('info') + '<span>Marks are <strong>provisional</strong> until an administrator confirms every result. Live scores are sample data.</span></p><br>' : ''}
+    ${!p.settlement && !E.canEnter(st) ? '<p class="demo-note">' + WP.icon('info') + '<span>Marks are <strong>provisional</strong> until an administrator confirms every result.' + (WP.db.live ? '' : ' Live scores are sample data.') + '</span></p><br>' : ''}
     ${E.canEnter(st) ? '<p class="demo-note">' + WP.icon('info') + '<span>Results appear here after kick-off. You can change your picks until ' + fmt.when(p.lockAt) + '.</span></p><br>' : ''}
     <section class="card">${WP.ticketTable(t, p, !p.settlement)}</section>
     ${t.revisions.length ? `<section class="card"><h3>Edit history</h3><ul class="list">${t.revisions.map((r, i) => `<li><span class="grow">Version ${i + 1}, replaced ${fmt.stamp(r.at)}</span><span class="fine">${fx.map(f => fmt.pick(r.picks[f.id])[0] || '–').join(' ')}</span></li>`).join('')}</ul></section>` : ''}`;

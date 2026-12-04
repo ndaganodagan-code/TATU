@@ -87,10 +87,9 @@
     const left = p.lockAt - WP.now();
     return '<a class="pcard is-' + st + '" href="pool.html#' + esc(p.id) + '">' +
       '<div class="pc-top">' + WP.chip(st) + (p.type === 'private' ? '<span class="tag-priv">' + WP.icon('lock') + 'Private' + (g ? ' · ' + esc(g.name) : '') + '</span>' : '') + (mine ? '<span class="tag-in">' + WP.icon('check') + 'Entered</span>' : '') + '</div>' +
-      '<div class="pc-fee"><small>Entry</small><strong>' + WP.fmt.ugx(p.entryFee) + '</strong></div>' +
-      '<div class="pc-name">' + esc(p.name) + '</div>' +
+      '<div class="pc-fee"><small>' + (p.type === 'private' ? esc(p.name) : esc((q.gw(p.gwId) || {}).name || 'Entry')) + '</small><strong>' + WP.fmt.ugx(p.entryFee) + '</strong></div>' +
       (p.subsetLabel ? '<div class="pc-subset">' + esc(p.subsetLabel) + '</div>' : '') +
-      '<dl class="pc-stats"><div><dt>Matches</dt><dd>' + fx.length + '</dd></div><div><dt>Entries</dt><dd>' + n + '</dd></div><div style="grid-column:1/-1"><dt>Prize pot</dt><dd class="gold" style="font-size:20px">' + WP.fmt.ugx(b.prize) + '</dd></div></dl>' +
+      '<dl class="pc-stats"><div><dt>Prize pot</dt><dd class="gold">' + WP.fmt.ugx(b.prize) + '</dd></div><div><dt>Entries</dt><dd>' + n + '</dd></div><div><dt>Matches</dt><dd>' + fx.length + '</dd></div></dl>' +
       '<div class="pc-foot">' + WP.icon('clock') + (left > 0 ? 'Locks ' + WP.fmt.when(p.lockAt) + ' · in ' + WP.fmt.countdown(left) : 'Locked ' + WP.fmt.when(p.lockAt)) + '</div></a>';
   };
 
@@ -138,24 +137,24 @@
     const header = document.createElement('div');
     header.innerHTML =
       '<a class="skip" href="#main">Skip to content</a>' +
-      (WP.db.live ? '<div class="ribbon" role="note"><strong>Play money</strong><span>Simulated UGX only · No real money or payable prizes' + (WP.db.feed ? ' · Fixtures and scores from ' + esc(WP.db.feed.provider) : '') + '</span></div>' :
+      (WP.db.live ? '<div class="ribbon" role="note"><strong>Play money</strong><span>Simulated UGX only · No real money or payable prizes' + (WP.db.feed ? '<span class="rb-x"> · Fixtures and scores from ' + esc(WP.db.feed.provider) + '</span>' : '') + '</span></div>' :
       '<div class="ribbon" role="note"><strong>Demo mode</strong><span>Simulated UGX only · No real money or payable prizes · ' + (WP.db.feed ? 'Fixtures and scores from ' + esc(WP.db.feed.provider) + ' · Sample players' : 'Sample fixtures and players') + '</span>' + (off ? '<span class="clock">Demo clock +' + Math.round(off / 3600e3) + 'h</span>' : '') + '</div>') +
       '<header class="top"><div class="top-in">' +
       '<a class="brand" href="index.html"><img src="' + esc(C.brand.logoMark) + '" alt="" width="36" height="36"><span>' + esc(C.brand.name) + '</span></a>' +
       '<nav class="mainnav" aria-label="Main">' + NAV.map(n => '<a href="' + n[0] + '"' + (active === n[0] ? ' aria-current="page"' : '') + '>' + n[1] + '</a>').join('') + (me && me.role === 'admin' ? '<a href="admin.html"' + (active === 'admin.html' ? ' aria-current="page"' : '') + '>Admin</a>' : '') + '</nav>' +
-      '<div class="top-r">' + (me ? '<a class="bal" href="wallet.html" title="Simulated balance"><small>Demo</small>' + WP.fmt.ugx(bal) + '</a>' +
+      '<div class="top-r">' + (me ? '<a class="bal" href="wallet.html" title="Simulated balance"><small>Balance</small>' + WP.fmt.ugx(bal) + '</a>' +
         '<a class="iconbtn bell" href="notifications.html" aria-label="Notifications' + (unread ? ', ' + unread + ' unread' : '') + '">' + WP.icon('bell') + (unread ? '<span class="dot">' + unread + '</span>' : '') + '</a>' +
         '<a class="me" href="profile.html" aria-label="Your profile">' + WP.avatar(me) + '</a>'
         : '<a class="btn small ghost-l" href="auth.html#signin">Log in</a><a class="btn small primary" href="auth.html#signup">Open account</a>') + '</div></div></header>';
     [...header.children].forEach(n => n.dataset.shell = '1');
     document.body.prepend(...header.childNodes);
     const foot = document.createElement('div');
-    foot.innerHTML = '<footer class="foot"><div class="foot-in"><div><a class="brand" href="index.html"><img src="' + esc(C.brand.logoMark) + '" alt="" width="30" height="30"><span>' + esc(C.brand.name) + '</span></a><p>' + esc(C.brand.tagline) + '</p><p class="fine">A demonstration product. It is not licensed to take bets or real-money entries and does not claim to be. All balances, entries and prizes are simulated. Fixtures, clubs and players shown are sample data.</p></div>' +
-      '<nav aria-label="Footer"><a href="help.html#how">How it works</a><a href="help.html#rules">Rules</a><a href="help.html#fees">Prizes and withdrawals</a><a href="help.html#responsible">Responsible play</a><a href="help.html#privacy">Privacy</a><a href="help.html#demo">Demo and compliance</a><a href="mailto:' + esc(C.brand.supportEmail) + '">Contact: ' + esc(C.brand.supportEmail) + '</a><a href="admin.html">Admin</a><button class="linkbtn" id="resetDemo">Reset demo data</button></nav></div></footer>' +
+    foot.innerHTML = '<footer class="foot"><div class="foot-in"><div><a class="brand" href="index.html"><img src="' + esc(C.brand.logoMark) + '" alt="" width="30" height="30"><span>' + esc(C.brand.name) + '</span></a><p>' + esc(C.brand.tagline) + '</p><p class="fine">' + (WP.db.live ? 'Play-money football predictions. TATU is not licensed to take bets or real-money entries and does not claim to be. All balances, entries and prizes are simulated. Fixtures and scores from ' + esc((WP.db.feed || {}).provider || 'our data provider') + '.' : 'A demonstration product. It is not licensed to take bets or real-money entries and does not claim to be. All balances, entries and prizes are simulated. Fixtures, clubs and players shown are sample data.') + '</p></div>' +
+      '<nav aria-label="Footer"><a href="help.html#how">How it works</a><a href="help.html#rules">Rules</a><a href="help.html#fees">Prizes and withdrawals</a><a href="help.html#responsible">Responsible play</a><a href="help.html#privacy">Privacy</a><a href="help.html#demo">' + (WP.db.live ? 'Play money and compliance' : 'Demo and compliance') + '</a><a href="mailto:' + esc(C.brand.supportEmail) + '">Contact: ' + esc(C.brand.supportEmail) + '</a>' + (WP.db.live ? '' : '<a href="admin.html">Admin</a><button class="linkbtn" id="resetDemo">Reset demo data</button>') + '</nav></div></footer>' +
       '<nav class="tabbar" aria-label="Quick">' + NAV.map(n => '<a href="' + n[0] + '"' + (active === n[0] ? ' aria-current="page"' : '') + '>' + WP.icon(n[2]) + '<span>' + (n[1] === 'My tickets' ? 'Tickets' : n[1]) + '</span></a>').join('') + '</nav>';
     [...foot.children].forEach(n => n.dataset.shell = '1');
     document.body.append(...foot.childNodes);
-    document.getElementById('resetDemo').onclick = () => WP.confirm('Reset demo data?', '<p>This clears every demo account, ticket, group and transaction in this browser and reloads the sample data.</p>', 'Reset', () => { WP.api.resetDemo(); location.href = 'index.html'; });
+    const rd = document.getElementById('resetDemo'); if (rd) rd.onclick = () => WP.confirm('Reset demo data?', '<p>This clears every demo account, ticket, group and transaction in this browser and reloads the sample data.</p>', 'Reset', () => { WP.api.resetDemo(); location.href = 'index.html'; });
   }
 
   /* ---------- page bootstrap ---------- */

@@ -22,7 +22,7 @@ WP.page('leaderboard.html', main => {
     <div class="stat"><small>Results in / confirmed</small><b>${decided}/${counting} · ${confirmed}/${counting}</b></div>
   </div>
   ${!locked ? `<section class="card center" style="margin-top:16px">${WP.icon('lock', 'big')}<h2>Leaderboard opens at lock time</h2><p>Picks stay private until ${fmt.when(p.lockAt)} so nobody can copy them. ${tickets.length} entries so far.</p><a class="btn primary" href="ticket.html#${esc(p.id)}">Make your picks</a></section>` : `
-  ${!p.settlement ? `<p class="demo-note" style="margin-top:16px">${WP.icon('info')}<span><strong>Provisional standings.</strong> Based on live and unconfirmed sample results. Final standings and the payout come after an administrator confirms every result. ${winners > 1 ? winners + ' tickets currently share first place; the prize would be split ' + winners + ' ways (' + fmt.ugx(E.splitPrize(b.prize, winners).share) + ' each).' : ''}</span></p>` : ''}
+  ${!p.settlement ? `<p class="demo-note" style="margin-top:16px">${WP.icon('info')}<span><strong>Provisional standings.</strong> Based on live and unconfirmed results. Final standings and the payout come after an administrator confirms every result. ${winners > 1 ? winners + ' tickets currently share first place; the prize would be split ' + winners + ' ways (' + fmt.ugx(E.splitPrize(b.prize, winners).share) + ' each).' : ''}</span></p>` : ''}
   <div class="split" style="margin-top:16px">
     <section class="card"><div class="row between"><h2 style="margin:0">Leaderboard</h2><span class="muted">${tickets.length} tickets</span></div>
       <div class="scroll"><table><thead><tr><th>Rank</th><th>Player</th><th class="num">Correct</th><th class="num">Decided</th></tr></thead><tbody>

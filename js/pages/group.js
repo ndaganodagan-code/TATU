@@ -14,7 +14,7 @@ WP.page('group.html', main => {
   main.innerHTML = `
   <div class="crumbs"><a href="groups.html">Groups</a> / ${esc(g.name)}</div>
   ${g.suspended ? `<p class="demo-note">${WP.icon('info')}<span><strong>This group is suspended</strong> by an administrator after a review. Its pools can't be entered.</span></p><br>` : ''}
-  <div class="pagehead"><div class="row" style="gap:16px;align-items:center">${WP.groupBadge(g, 'lg')}<div><h1 style="margin:0">${esc(g.name)}</h1><p>${esc(g.description || 'No description yet.')}</p><p class="fine" style="margin:4px 0 0">${members.length} members · owner ${esc((q.user(g.ownerId) || {}).name || '')} ${g.sample ? WP.sampleTag() : ''}</p></div></div>
+  <div class="pagehead"><div class="row" style="gap:16px;align-items:center">${WP.groupBadge(g, 'lg')}<div><h1 style="margin:0">${esc(g.name)}</h1><p>${esc(g.description || 'No description yet.')}</p><p class="fine" style="margin:4px 0 0">${members.length} member${members.length === 1 ? '' : 's'} · owner ${esc((q.user(g.ownerId) || {}).name || '')} ${g.sample ? WP.sampleTag() : ''}</p></div></div>
     ${owner && !g.suspended ? `<a class="btn primary" href="create-pool.html#${esc(g.id)}">${WP.icon('plus')} Create pool</a>` : ''}</div>
   <div class="split">
     <div class="stack-gap">

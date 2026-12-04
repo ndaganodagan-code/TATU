@@ -10,7 +10,7 @@ WP.page('index.html', main => {
   const special = open.filter(p => p.subsetLabel);
   const entriesWeek = weekPools.reduce((a, p) => a + q.poolTickets(p).length, 0);
   let teaser = {}; try { teaser = JSON.parse(sessionStorage.getItem('wp-teaser') || '{}'); } catch (e) {}
-  const stubFx = gwFx.slice(0, 4);
+  const stubFx = (gwFx.filter(f => f.status === 'scheduled' && f.kickoff > now).length ? gwFx.filter(f => f.status === 'scheduled' && f.kickoff > now) : gwFx).slice(0, 4);
   const ex = E.potBreakdown(5000, 40, C.rules.platformFeeBps), exTie = E.splitPrize(ex.prize, 2);
   const b5 = main5 ? E.potBreakdown(main5.entryFee, q.poolTickets(main5).length, C.rules.platformFeeBps) : null;
 
@@ -37,12 +37,11 @@ WP.page('index.html', main => {
       <div class="hero-stats">
         <div><b>${open.length}</b>open pools</div>
         <div><b>${main5 ? fmt.countdown(main5.lockAt - now) : '–'}</b>until ${esc(gw.name)} locks</div>
-        <div><b>${fmt.num(entriesWeek)}</b>sample entries this week</div>
+        <div><b>${fmt.num(entriesWeek)}</b>${db.live ? 'entries' : 'sample entries'} this week</div>
       </div>
     </div>
     <div class="stub" aria-label="Try a quick ticket">
-      <span class="stub-badge">Try it: tap 1, X or 2</span>
-      <div class="stub-head"><b>${esc(gw.name)}</b>${stubFx.some(f => f.sample) ? WP.sampleTag('Sample fixtures') : ''}</div>
+      <div class="stub-head"><b>${esc(gw.name)}</b><small>Tap 1, X or 2</small>${stubFx.some(f => f.sample) ? WP.sampleTag('Sample fixtures') : ''}</div>
       ${stubFx.map(f => `<div class="stub-row"><div class="m">${esc(f.home)} v ${esc(f.away)}<small>${fmt.when(f.kickoff)}</small></div>
         <div class="mini" role="group" aria-label="${esc(f.home)} versus ${esc(f.away)}">${['H', 'D', 'A'].map((k, i) => `<button type="button" data-f="${esc(f.id)}" data-k="${k}" aria-pressed="${teaser[f.id] === k}" aria-label="${k === 'H' ? esc(f.home) + ' win' : k === 'A' ? esc(f.away) + ' win' : 'Draw'}">${['1', 'X', '2'][i]}</button>`).join('')}</div></div>`).join('')}
       <div class="stub-foot"><span>${main5 ? 'Prize so far, ' + fmt.ugx(main5.entryFee) + ' pool' : 'Prize pools open soon'}<br><b>${b5 ? fmt.ugx(b5.prize) : ''}</b></span>${main5 ? `<a class="btn dark small" href="ticket.html#${esc(main5.id)}">Finish ticket</a>` : ''}</div>
@@ -50,7 +49,7 @@ WP.page('index.html', main => {
   </div></section>
 
   <div class="wrap">
-    <div class="demo-note" role="note">${WP.icon('info')}<span><strong>Demo only — no real money or payable prizes.</strong> Every balance, entry and prize on this site is simulated. Clubs, fixtures and players are sample data. Real-money play stays switched off until the operator has the licences and approvals Uganda requires.</span></div>
+    <div class="demo-note" role="note">${WP.icon('info')}<span><strong>Play money only.</strong> Every balance, entry and prize on TATU is simulated${db.live ? '' : ', and clubs, fixtures and players are sample data'}. Real-money play stays switched off until the operator has the licences and approvals Uganda requires.</span></div>
   </div>
 
   <section class="wrap" id="how" hidden>

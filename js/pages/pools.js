@@ -18,7 +18,7 @@ WP.page('pools.html', main => {
     <div class="pagehead"><div><h1>Pools</h1><p>Each entry level is its own pool with its own pot. Fees, entries and the current prize are shown on every ticket.</p></div>
       <div class="field" style="margin:0;min-width:200px"><label for="gw">Game week</label><select id="gw"><option value="all">All game weeks</option>${gws.map(g => `<option value="${esc(g.id)}" ${gwSel === g.id ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select></div></div>
     <div class="seg" role="tablist" aria-label="Pool status">${[['open', 'Open now'], ['live', 'Locked and in progress'], ['settled', 'Settled'], ['private', 'My groups']].map(([k, l]) => `<a role="tab" href="#${k}" aria-selected="${tab === k}">${l} <span class="muted">${visible.filter(groups[k]).length}</span></a>`).join('')}</div>
-    <div class="demo-note" style="margin:16px 0">${WP.icon('info')}<span><strong>Demo only — no real money or payable prizes.</strong> Entry fees come out of your simulated balance.</span></div>
+    <div class="demo-note" style="margin:16px 0">${WP.icon('info')}<span><strong>Play money only.</strong> Entry fees come out of your simulated balance.</span></div>
     ${tab === 'private' && !me ? WP.signInPrompt('see your group pools') :
       list.length ? `<div class="grid">${list.map(WP.poolCard).join('')}</div>` :
       `<div class="empty">${tab === 'private' ? 'No private pools yet. <a href="groups.html">Create or join a group</a> to play with friends.' : 'Nothing here for this game week.'}</div>`}`;

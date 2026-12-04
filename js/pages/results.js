@@ -15,7 +15,7 @@ WP.page('results.html', main => {
   main.innerHTML = `
   <div class="crumbs"><a href="pool.html#${esc(p.id)}">${esc(p.name)}</a> / Results</div>
   <div class="pagehead"><div><div class="row" style="margin-bottom:8px">${WP.chip(st)}${p.sample ? WP.sampleTag() : ''}</div><h1>Results and payouts</h1><p>${esc(p.name)} · settled ${fmt.stamp(s.at)} by ${esc(admin ? admin.name : 'admin')}. Read-only.</p></div></div>
-  <p class="demo-note">${WP.icon('info')}<span><strong>Demo only — no real money or payable prizes.</strong> Amounts below are simulated and cannot be withdrawn.</span></p>
+  <p class="demo-note">${WP.icon('info')}<span><strong>Play money only.</strong> Amounts below are simulated and cannot be withdrawn.</span></p>
   ${mine ? `<section class="card" style="margin-top:16px;border:2px solid ${myWin ? 'var(--gold)' : 'var(--line)'}"><div class="row between"><div><h2 style="margin:0">${myWin ? 'You won ' + fmt.ugx(myWin.amount) + ' (simulated)' : s.type === 'refund' ? 'Your entry was credited back' : 'You finished ' + (myRank ? ordinal(myRank.rank) : '')}</h2><p class="muted" style="margin:0">${myRank ? myRank.correct + ' of ' + s.countingFixtures + ' correct' : ''}${myWin && s.winners.length > 1 ? ' · shared first place with ' + (s.winners.length - 1) + ' other' + (s.winners.length > 2 ? 's' : '') : ''}</p></div><a class="btn ghost" href="tickets.html#${esc(mine.id)}">Your ticket</a></div></section>` : ''}
   <div class="split" style="margin-top:16px">
     <div class="stack-gap">
