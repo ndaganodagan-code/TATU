@@ -1,0 +1,7 @@
+# Secrets: API keys live only in server/.env on the machine that runs TATU.
+server/.env
+.env
+node_modules/
+*.log
+.DS_Store
+Thumbs.db

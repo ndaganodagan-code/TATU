@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 280" role="img" aria-label="TATU logo mark">
+  <defs>
+    <linearGradient id="n" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1B3154"/><stop offset="1" stop-color="#091321"/></linearGradient>
+    <linearGradient id="l" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E8FF8A"/><stop offset="1" stop-color="#A7E33D"/></linearGradient>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE6A0"/><stop offset="1" stop-color="#E9AB37"/></linearGradient>
+  </defs>
+  <rect width="280" height="280" rx="78" fill="url(#n)"/>
+  <circle cx="140" cy="140" r="105" fill="none" stroke="#fff" stroke-opacity=".1" stroke-width="2"/>
+  <path d="M68 79 C104 40 167 47 180 88 C192 127 151 145 119 132 C90 121 84 92 101 72" fill="none" stroke="url(#l)" stroke-width="15" stroke-linecap="round"/>
+  <path d="M207 105 C229 153 200 204 159 197 C119 190 117 150 143 127 C166 106 196 113 210 135" fill="none" stroke="#78D9BD" stroke-width="15" stroke-linecap="round"/>
+  <path d="M92 206 C44 186 44 130 77 107 C109 84 143 106 141 139 C140 169 115 187 89 177" fill="none" stroke="#C6A0FF" stroke-width="15" stroke-linecap="round"/>
+  <circle cx="140" cy="140" r="32" fill="url(#g)"/>
+  <path d="M125 130h30l-4 20c-2 9-7 14-11 16v8h12v7h-24v-7h12v-8c-6-3-10-8-11-16z" fill="#182B49"/>
+  <path d="M127 136h-9c0 12 5 18 14 20M153 136h9c0 12-5 18-14 20" fill="none" stroke="#182B49" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="140" cy="133" r="3.5" fill="#fff"/>
+</svg>

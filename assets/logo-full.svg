@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="440" viewBox="0 0 1200 440" role="img" aria-labelledby="title desc">
+  <title id="title">TATU Pool</title>
+  <desc id="desc">Three interwoven prediction paths gather around a golden prize cup. Three calls. One pot.</desc>
+  <defs>
+    <linearGradient id="night" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1B3154"/><stop offset="1" stop-color="#091321"/>
+    </linearGradient>
+    <linearGradient id="lime" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#E8FF8A"/><stop offset="1" stop-color="#A7E33D"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFE6A0"/><stop offset="1" stop-color="#E9AB37"/>
+    </linearGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="18" stdDeviation="18" flood-color="#14243A" flood-opacity=".15"/>
+    </filter>
+  </defs>
+  <rect width="1200" height="440" rx="32" fill="#F7F8F4"/>
+  <g transform="translate(86 80)" filter="url(#shadow)">
+    <rect width="280" height="280" rx="78" fill="url(#night)"/>
+    <circle cx="140" cy="140" r="105" fill="none" stroke="#FFFFFF" stroke-opacity=".10" stroke-width="2"/>
+    <path d="M68 79 C104 40 167 47 180 88 C192 127 151 145 119 132 C90 121 84 92 101 72" fill="none" stroke="url(#lime)" stroke-width="15" stroke-linecap="round"/>
+    <path d="M207 105 C229 153 200 204 159 197 C119 190 117 150 143 127 C166 106 196 113 210 135" fill="none" stroke="#78D9BD" stroke-width="15" stroke-linecap="round"/>
+    <path d="M92 206 C44 186 44 130 77 107 C109 84 143 106 141 139 C140 169 115 187 89 177" fill="none" stroke="#C6A0FF" stroke-width="15" stroke-linecap="round"/>
+    <circle cx="140" cy="140" r="32" fill="url(#gold)"/>
+    <path d="M125 130h30l-4 20c-2 9-7 14-11 16v8h12v7h-24v-7h12v-8c-6-3-10-8-11-16z" fill="#182B49"/>
+    <path d="M127 136h-9c0 12 5 18 14 20M153 136h9c0 12-5 18-14 20" fill="none" stroke="#182B49" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="140" cy="133" r="3.5" fill="#FFFFFF"/>
+  </g>
+  <g font-family="Arial, Helvetica, sans-serif">
+    <text x="440" y="220" font-size="150" font-weight="800" letter-spacing="-9" fill="#101B2D">TATU</text>
+    <path d="M451 263h117" stroke="#B5E74B" stroke-width="10" stroke-linecap="round"/>
+    <text x="451" y="322" font-size="28" font-weight="700" letter-spacing="6" fill="#59677B">THREE CALLS. ONE POT.</text>
+    <text x="453" y="369" font-size="17" font-weight="700" letter-spacing="4.2" fill="#98A0AA">FOOTBALL PREDICTION POOLS</text>
+  </g>
+</svg>

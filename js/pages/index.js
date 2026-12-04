@@ -1,0 +1,75 @@
+/* Landing page */
+WP.page('index.html', main => {
+  const { q, db, fmt, esc } = WP, E = WPEngine, C = WP_CONFIG, now = WP.now();
+  const pub = db.pools.filter(p => p.type === 'public' && q.canSeePool(p, q.me()));
+  const open = pub.filter(p => E.canEnter(q.status(p))).sort((a, b) => a.lockAt - b.lockAt || a.entryFee - b.entryFee);
+  const main5 = open.find(p => !p.subsetLabel && p.entryFee === 5000) || open.find(p => !p.subsetLabel) || open[0];
+  const gw = main5 ? q.gw(main5.gwId) : db.gameWeeks[db.gameWeeks.length - 1];
+  const gwFx = q.gwFixtures(gw.id).filter(f => f.published);
+  const weekPools = open.filter(p => p.gwId === gw.id && !p.subsetLabel).sort((a, b) => a.entryFee - b.entryFee);
+  const special = open.filter(p => p.subsetLabel);
+  const entriesWeek = weekPools.reduce((a, p) => a + q.poolTickets(p).length, 0);
+  let teaser = {}; try { teaser = JSON.parse(sessionStorage.getItem('wp-teaser') || '{}'); } catch (e) {}
+  const stubFx = gwFx.slice(0, 4);
+  const ex = E.potBreakdown(5000, 40, C.rules.platformFeeBps), exTie = E.splitPrize(ex.prize, 2);
+  const b5 = main5 ? E.potBreakdown(main5.entryFee, q.poolTickets(main5).length, C.rules.platformFeeBps) : null;
+
+  main.className = '';
+  main.innerHTML = `
+  <section class="hero band"><img class="loops" src="${esc(C.brand.logoMark)}" alt=""><div class="in">
+    <div>
+      <h1>Call every match. <span>Share the pot.</span></h1>
+      <p class="lead">Pick Home, Draw or Away for each fixture in the game week. The ticket with the most correct calls takes the prize pot. Ties split it equally. No odds, just your football brain.</p>
+      <div class="row"><a class="btn primary" href="${main5 ? 'ticket.html#' + esc(main5.id) : 'pools.html'}">Make your picks ${WP.icon('arrow')}</a><a class="btn ghost-l" href="#how">How it works</a></div>
+      <div class="hero-stats">
+        <div><b>${open.length}</b>open pools</div>
+        <div><b>${main5 ? fmt.countdown(main5.lockAt - now) : '–'}</b>until ${esc(gw.name)} locks</div>
+        <div><b>${fmt.num(entriesWeek)}</b>sample entries this week</div>
+      </div>
+    </div>
+    <div class="stub" aria-label="Try a quick ticket">
+      <span class="stub-badge">Try it: tap 1, X or 2</span>
+      <div class="stub-head"><b>${esc(gw.name)}</b>${stubFx.some(f => f.sample) ? WP.sampleTag('Sample fixtures') : ''}</div>
+      ${stubFx.map(f => `<div class="stub-row"><div class="m">${esc(f.home)} v ${esc(f.away)}<small>${fmt.when(f.kickoff)}</small></div>
+        <div class="mini" role="group" aria-label="${esc(f.home)} versus ${esc(f.away)}">${['H', 'D', 'A'].map((k, i) => `<button type="button" data-f="${esc(f.id)}" data-k="${k}" aria-pressed="${teaser[f.id] === k}" aria-label="${k === 'H' ? esc(f.home) + ' win' : k === 'A' ? esc(f.away) + ' win' : 'Draw'}">${['1', 'X', '2'][i]}</button>`).join('')}</div></div>`).join('')}
+      <div class="stub-foot"><span>${main5 ? 'Prize so far, ' + fmt.ugx(main5.entryFee) + ' pool' : 'Prize pools open soon'}<br><b>${b5 ? fmt.ugx(b5.prize) : ''}</b></span>${main5 ? `<a class="btn dark small" href="ticket.html#${esc(main5.id)}">Finish ticket</a>` : ''}</div>
+    </div>
+  </div></section>
+
+  <div class="wrap">
+    <div class="demo-note" role="note">${WP.icon('info')}<span><strong>Demo only — no real money or payable prizes.</strong> Every balance, entry and prize on this site is simulated. Clubs, fixtures and players are sample data. Real-money play stays switched off until the operator has the licences and approvals Uganda requires.</span></div>
+  </div>
+
+  <section class="wrap" id="how">
+    <div class="pagehead"><div><h2>How a pool works</h2><p>One ticket per pool. Every pool has its own pot, so players at different entry levels never share a prize.</p></div></div>
+    <div class="how">
+      <div><span class="k" style="background:var(--lime)">1</span><h3>Pick every fixture</h3><p>Choose Home win, Draw or Away win for each match. Results count after 90 minutes plus stoppage time.</p></div>
+      <div><span class="k" style="background:var(--teal)">X</span><h3>Lock before kick-off</h3><p>The pool closes ${C.rules.lockLeadMinutes} minutes before its first match. After that nobody can join, edit or swap a ticket.</p></div>
+      <div><span class="k" style="background:var(--lilac)">2</span><h3>Most correct wins</h3><p>Each correct call scores one point. The top score takes the prize; ties split it equally.</p></div>
+      <div><span class="k" style="background:var(--gold)">Σ</span><h3>Every entry in the pot</h3><p>Example: 40 entries × UGX 5,000 = a ${fmt.ugx(ex.prize)} prize pot, or ${fmt.ugx(exTie.share)} each if two tie. Winnings land in your balance in full.</p></div>
+    </div>
+  </section>
+
+  <section class="wrap">
+    <div class="pagehead"><div><h2>${esc(gw.name)} public pools</h2><p>Six entry levels. Pick the one that suits you, or play several.</p></div><a class="btn ghost" href="pools.html">All pools</a></div>
+    ${weekPools.length ? `<div class="grid">${weekPools.map(WP.poolCard).join('')}</div>` : '<p class="empty">No public pools are open right now.</p>'}
+    ${special.length ? `<h3 style="margin-top:28px">Specials</h3><div class="grid">${special.map(WP.poolCard).join('')}</div>` : ''}
+  </section>
+
+  <section class="wrap">
+    <div class="split">
+      <div class="card"><div class="row between"><h2 style="margin:0">${esc(gw.name)} fixtures</h2>${gwFx.some(f => f.sample) ? WP.sampleTag() : ''}</div><p class="fine">Times in East Africa Time (${esc(C.tzLabel)}). ${gwFx.some(f => f.sample) ? 'Sample clubs, not real teams.' : 'Fixtures and scores from ' + esc((WP.db.feed || {}).provider || 'the data provider') + '.'}</p><ul class="fxlist">${gwFx.map(f => WP.fixtureRow(f)).join('')}</ul></div>
+      <div class="stack-gap">
+        <div class="callout"><div><h2>Run a pool with your friends</h2><p>Make a private group, share the invite code, pick the fixtures and set your own entry fee. Same fair rules, only your crew can see it.</p></div><div class="row"><a class="btn dark" href="groups.html#create">Create a group</a><a class="btn ghost" href="groups.html#join" style="border-color:#0D1A2C">Join with a code</a></div></div>
+        <div class="card"><h3>${WP.icon('shield')} Play it as a game</h3><p>${C.rules.minAge}+ only. Set a weekly entry limit or take a break from your profile at any time. If football predictions stop being fun, stop and talk to someone you trust.</p><a href="help.html#responsible">Responsible play</a></div>
+      </div>
+    </div>
+  </section>`;
+
+  main.querySelectorAll('.mini button').forEach(b => b.addEventListener('click', () => {
+    const f = b.dataset.f;
+    b.parentElement.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
+    teaser[f] = b.dataset.k;
+    try { sessionStorage.setItem('wp-teaser', JSON.stringify(teaser)); } catch (e) {}
+  }));
+});
