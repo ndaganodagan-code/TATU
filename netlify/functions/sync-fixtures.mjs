@@ -1,6 +1,6 @@
 // Every 10 minutes: fetch fixtures and scores from football-data.org and write them
 // to Supabase. Supabase creates each week's six public pools once 20+ matches are known.
-import { getApi, env } from './_shared.mjs';
+import { getApi, env } from '../lib/shared.mjs';
 import { fetchFeed } from '../../server/sync.mjs';
 
 export default async () => {

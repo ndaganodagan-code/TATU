@@ -1,5 +1,5 @@
 // Serves data/fixtures.json from Supabase, so pages always see the latest fixtures and scores.
-import { getApi, env } from './_shared.mjs';
+import { getApi, env } from '../lib/shared.mjs';
 
 export default async () => {
   const api = getApi();
