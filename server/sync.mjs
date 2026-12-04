@@ -69,7 +69,8 @@ function write(feed) {
   renameSync(OUT + '.tmp', OUT);
 }
 
-export async function syncAll(env = loadEnv()) {
+// Fetches fixtures from the provider and builds the feed, without writing anything.
+export async function fetchFeed(env = loadEnv()) {
   const { name, mod } = await provider(env);
   const key = env.FOOTBALL_API_KEY; if (!key) throw new Error('FOOTBALL_API_KEY is missing in server/.env');
   const leagues = leaguesFrom(env, mod.DEFAULT_LEAGUES);
@@ -78,7 +79,11 @@ export async function syncAll(env = loadEnv()) {
   const y = new Date(now).getUTCFullYear(), mth = new Date(now).getUTCMonth() + 1;
   const season = env.SEASON || (mth >= 7 ? y : y - 1); // European season start year
   const fixtures = await mod.fetchFixtures({ key, leagues, season, from: ymd(now - back * DAY), to: ymd(now + ahead * DAY) });
-  const feed = buildFeed(fixtures, name, +(env.MIN_FIXTURES || 20));
+  return buildFeed(fixtures, name, +(env.MIN_FIXTURES || 20));
+}
+
+export async function syncAll(env = loadEnv()) {
+  const feed = await fetchFeed(env);
   write(feed);
   return feed;
 }

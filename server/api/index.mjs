@@ -264,5 +264,28 @@ export function createApi(env) {
     return rpc('api_sync_fixtures', { provider: feed.provider, game_weeks: feed.gameWeeks, fixtures: feed.fixtures });
   }
 
-  return { handle, syncFeed };
+  // Builds data/fixtures.json (the format the pages read) from the database.
+  async function feedFromDb(minFixtures = 20) {
+    const since = new Date(Date.now() - 21 * 86400e3).toISOString();
+    const [weeks, rows] = await Promise.all([
+      sb.select('game_weeks?select=id,name,starts_at,ends_at&ends_at=gt.' + since + '&order=starts_at'),
+      sb.select('fixtures?select=provider,provider_ref,game_week_id,competition,home_team,away_team,venue,kickoff_at,status,status_note,live_home,live_away,live_minute,home_goals,away_goals&kickoff_at=gt.' + since + '&provider_ref=not.is.null&order=kickoff_at&limit=2000')
+    ]);
+    const count = {};
+    for (const f of rows) count[f.game_week_id] = (count[f.game_week_id] || 0) + 1;
+    const provider = (rows.find(f => f.provider !== 'manual') || {}).provider || null;
+    return {
+      provider, generatedAt: Date.now(),
+      note: provider ? 'Fixtures and scores from ' + provider + '. Results stay unconfirmed until a TATU admin confirms them.' : '',
+      gameWeeks: weeks.map(w => ({ id: w.id, name: w.name, startsAt: Date.parse(w.starts_at), endsAt: Date.parse(w.ends_at), fixtureCount: count[w.id] || 0, meetsMinimum: (count[w.id] || 0) >= minFixtures })),
+      fixtures: rows.map(f => ({
+        providerRef: f.provider_ref, gwId: f.game_week_id, league: f.competition, home: f.home_team, away: f.away_team, venue: f.venue,
+        kickoff: Date.parse(f.kickoff_at), status: f.status, statusNote: f.status_note,
+        live: f.status === 'live' && f.live_home != null ? { home: f.live_home, away: f.live_away, minute: f.live_minute } : null,
+        result90: f.status === 'final' && f.home_goals != null ? { home: f.home_goals, away: f.away_goals } : null
+      }))
+    };
+  }
+
+  return { handle, syncFeed, feedFromDb };
 }

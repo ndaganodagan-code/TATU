@@ -63,6 +63,12 @@ export function startMockSupabase() {
       }
       return out(200, r.stdout.trim() ? JSON.parse(r.stdout.trim()) : null);
     }
+    // Minimal table reads (select columns only; filters are ignored by this mock).
+    if (req.method === 'GET' && (m = /^\/rest\/v1\/([a-z_]+)$/.exec(url.pathname))) {
+      const cols = (url.searchParams.get('select') || '*').split(',').filter(c => /^[a-z_*]+$/.test(c)).join(',');
+      const r = await psql(`SELECT coalesce(json_agg(t), '[]') FROM (SELECT ${cols} FROM public.${m[1]}) t`);
+      return r.err ? out(400, { message: r.stderr }) : out(200, JSON.parse(r.stdout.trim()));
+    }
     out(404, { message: 'mock: unknown ' + req.method + ' ' + url.pathname });
   });
   return new Promise(r => server.listen(0, () => r({ url: 'http://127.0.0.1:' + server.address().port, close: () => server.close(), psql })));
