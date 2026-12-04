@@ -214,6 +214,13 @@ export function createApi(env) {
   });
   route('GET', '/api/groups/:id', async ({ uid, params }) => rpc('api_group', { user_id: uid, group_id: v.uuid(params.id) }));
   route('POST', '/api/groups/:id/members', async ({ uid, params, body }) => rpc('api_set_member', { user_id: uid, group_id: v.uuid(params.id), member_id: v.uuid(body.member_id), status: body.status === 'member' ? 'member' : 'removed' }));
+  route('POST', '/api/groups/:id/settings', async ({ uid, params, body }) => {
+    const args = { user_id: uid, group_id: v.uuid(params.id) };
+    if (body.name !== undefined) args.name = v.optionalText(body.name, 40, 'group name') || '';
+    if (body.description !== undefined) args.description = v.optionalText(body.description, 160, 'description') || '';
+    if (body.approval_required !== undefined) args.approval_required = !!body.approval_required;
+    return rpc('api_update_group', args);
+  });
   route('POST', '/api/groups/:id/invite', async ({ uid, params }) => rpc('api_regenerate_invite', { user_id: uid, group_id: v.uuid(params.id) }));
   route('POST', '/api/groups/:id/pools', async ({ uid, params, body }) => rpc('api_create_private_pool', {
     user_id: uid, group_id: v.uuid(params.id), game_week_id: /^w\d{8}$/.test(body.game_week_id || '') ? body.game_week_id : '',
@@ -263,6 +270,9 @@ export function createApi(env) {
     for (const [k, x] of Object.entries(body.values || {})) values[String(k).slice(0, 40)] = v.int(x, k, { min: 0, max: 10_000_000 });
     return rpc('api_admin_update_settings', { admin_id: uid, values });
   });
+  route('GET', '/api/admin/groups', async ({ uid }) => rpc('api_admin_groups', { admin_id: uid }));
+  route('POST', '/api/admin/groups/:id/suspend', async ({ uid, params, body }) => rpc('api_admin_set_group_suspended', { admin_id: uid, group_id: v.uuid(params.id), suspended: body.suspended !== false }));
+  route('POST', '/api/admin/reports/:id', async ({ uid, params, body }) => rpc('api_admin_resolve_report', { admin_id: uid, report_id: v.int(params.id, 'report'), action: body.action === 'suspend' ? 'suspend' : 'dismiss' }));
   route('GET', '/api/admin/audit', async ({ uid }) => rpc('api_admin_audit', { admin_id: uid }));
 
   // ----------------------------------------------------------- dispatcher
@@ -295,7 +305,10 @@ export function createApi(env) {
   }
 
   async function syncFeed(feed) {
-    return rpc('api_sync_fixtures', { provider: feed.provider, game_weeks: feed.gameWeeks, fixtures: feed.fixtures });
+    const r = await rpc('api_sync_fixtures', { provider: feed.provider, game_weeks: feed.gameWeeks, fixtures: feed.fixtures });
+    // Confirm feed results that have stood long enough, then settle finished pools (an admin setting).
+    try { r.auto = await rpc('api_auto_results', {}); } catch (e) { r.auto = { error: e.message }; }
+    return r;
   }
 
   // Builds data/fixtures.json (the format the pages read) from the database.

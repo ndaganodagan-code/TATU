@@ -10,7 +10,7 @@ WP.rulesList = (p) => {
     <li><b>Lock:</b> ${r.lockLeadMinutes ? r.lockLeadMinutes + ' minutes before the first included match' : 'automatically when the first included match kicks off'}. After that nobody can join, edit or replace a ticket.</li>
     <li><b>Results:</b> outcome after 90 minutes plus stoppage time. Extra time and penalties don't count.</li>
     <li><b>Postponed, abandoned or cancelled matches</b> are excluded from scoring and your ticket is left unchanged. ${r.refundIfAllVoid ? 'If every match in the pool is void, entries are credited back.' : 'Entries are not credited back.'}</li>
-    <li><b>Payouts</b> are calculated only after an administrator confirms every result.</li></ul>`;
+    <li><b>Points:</b> 1 point per correct pick. The leaderboard shows points only; other players' picks stay private.</li><li><b>Payouts</b> are calculated once every result is confirmed.</li></ul>`;
 };
 WP.page('pool.html', main => {
   const { q, esc, fmt } = WP, E = WPEngine;

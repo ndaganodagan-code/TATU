@@ -9,7 +9,7 @@ WP.page('help.html', main => {
     <ol><li>Choose a pool. Public pools come in six entry levels: ${C.publicEntryLevels.map(fmt.ugx).join(', ')}. Each level is a separate pool with its own pot.</li>
       <li>For every fixture on the ticket, pick <b>1</b> (home win), <b>X</b> (draw) or <b>2</b> (away win).</li>
       <li>Review your ticket and the fee breakdown, then confirm. You can edit until the pool locks.</li>
-      <li>After the matches, an administrator confirms each result. The ticket with the most correct picks wins the prize amount.</li></ol>
+      <li>After the matches, results are confirmed (automatically a few hours after full time, or by an administrator). Each correct pick is 1 point, and the most points wins the prize. Other players' picks are never shown, only the leaderboard.</li></ol>
     <h2 id="rules">Rules</h2>
     <ol>
       <li>Each pool belongs to one game week and a defined set of fixtures. If a pool uses only some of the week's fixtures, it is labelled as a subset and shows how many fixtures the ticket contains.</li>

@@ -5,7 +5,7 @@ WP.page('results.html', main => {
   if (!p || !q.canSeePool(p, me)) { main.innerHTML = `<section class="card center gate"><h2>Pool not found</h2><a class="btn primary" href="pools.html">Browse pools</a></section>`; return; }
   const fx = q.poolFixtures(p), s = p.settlement, st = q.status(p);
   if (!s) {
-    main.innerHTML = `<section class="card center gate"><div class="row center">${WP.chip(st)}</div><h2>Results aren't final yet</h2><p>Payouts are calculated only after an administrator confirms every match result in ${esc(p.name)}.</p><a class="btn primary" href="leaderboard.html#${esc(p.id)}">Live leaderboard</a></section>`; return;
+    main.innerHTML = `<section class="card center gate"><div class="row center">${WP.chip(st)}</div><h2>Results aren't final yet</h2><p>Payouts are calculated once every result is confirmed, for every match in ${esc(p.name)}: automatically a few hours after full time, or by an administrator.</p><a class="btn primary" href="leaderboard.html#${esc(p.id)}">Live leaderboard</a></section>`; return;
   }
   const nameOf = id => { const u = q.user(id); return u ? (me && u.id === me.id ? 'You' : u.name) : 'Player'; };
   const mine = me && q.myTicket(p, me.id) || (me && WP.db.tickets.find(t => t.poolId === p.id && t.userId === me.id));

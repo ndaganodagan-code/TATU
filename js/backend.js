@@ -75,7 +75,13 @@
         const r = await call('POST', '/api/groups', { name, description, approval_required: !!approvalRequired });
         await sync(false); return q.group(r.id) || { id: r.id };
       },
-      updateGroup() { fail('Group settings can\'t be changed on the live site yet.'); },
+      async updateGroup(groupId, patch) {
+        const body = {};
+        if ('name' in patch) body.name = patch.name;
+        if ('description' in patch) body.description = patch.description;
+        if ('approvalRequired' in patch) body.approval_required = !!patch.approvalRequired;
+        return after(call('POST', '/api/groups/' + groupId + '/settings', body));
+      },
       async regenerateInvite(groupId) { ownGroup(groupId); const r = await call('POST', '/api/groups/' + groupId + '/invite'); await sync(false); return r.invite_code; },
       async joinGroup(code) {
         const r = await call('POST', '/api/groups/join', { code: String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '') });
@@ -116,6 +122,10 @@
       async settle(id) { return after(call('POST', '/api/admin/pools/' + id + '/settle')); },
       async suspendPool(id, on) { return after(call('POST', '/api/admin/pools/' + id + '/suspend', { suspended: !!on })); },
       async createPublicPools({ gwId, fixtureIds, levels, subsetLabel }) { return after(call('POST', '/api/admin/pools', { game_week_id: gwId, fixture_ids: fixtureIds.map(fx), levels: levels.map(Number), label: subsetLabel || '' })); },
+      async fetchUsers(term) { return call('GET', '/api/admin/users' + (term ? '?q=' + encodeURIComponent(term) : '')); },
+      async fetchGroups() { return call('GET', '/api/admin/groups'); },
+      async setGroupSuspended(id, on) { return after(call('POST', '/api/admin/groups/' + id + '/suspend', { suspended: !!on })); },
+      async resolveReport(id, action) { return after(call('POST', '/api/admin/reports/' + id, { action })); },
       async refundPool(id, reason) { return after(call('POST', '/api/admin/pools/' + id + '/refund', { reason })); },
       async createGameWeek({ name, startsAt, endsAt }) { return after(call('POST', '/api/admin/weeks', { name, starts_at: startsAt, ends_at: endsAt })); },
       async updateGameWeek(id, { name, startsAt, endsAt }) { return after(call('POST', '/api/admin/weeks', { id, name, starts_at: startsAt, ends_at: endsAt })); },

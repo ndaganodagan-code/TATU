@@ -112,7 +112,21 @@
       const g = q.group(p.groupId);
       return !!g && !g.suspended && q.isMember(g, user.id);
     },
-    myTicket: (p, userId) => db.tickets.find(t => t.poolId === p.id && t.userId === userId && !t.refundedAt)
+    myTicket: (p, userId) => db.tickets.find(t => t.poolId === p.id && t.userId === userId && !t.refundedAt),
+    // Standings with points. On the live site they come from the server (other players' picks never reach the browser).
+    standings(p) {
+      const fx = q.poolFixtures(p);
+      if (p.board) {
+        const counted = fx.filter(f => !E.isVoid(f) && f.result && (f.result.confirmedAt || (!p.settlement && f.result.home != null))).length;
+        return p.board.map(b => ({ ticket: { id: b.ticketId, userId: b.userId, createdAt: b.createdAt, poolId: p.id }, correct: b.points, counted, rank: b.rank }));
+      }
+      return E.rankTickets(q.poolTickets(p), fx, { provisional: !p.settlement });
+    },
+    // How the pool picked, as totals per match.
+    pickCounts(p) {
+      if (p.pickCounts) return p.pickCounts;
+      const out = {}; q.poolTickets(p).forEach(t => Object.entries(t.picks || {}).forEach(([f, k]) => { (out[f] = out[f] || { H: 0, D: 0, A: 0 })[k]++; })); return out;
+    }
   };
 
   function requireUser() { const u = q.me(); if (!u) fail('Please sign in first.'); if (u.status === 'suspended') fail('This account is suspended. Contact support.'); return u; }
@@ -676,7 +690,7 @@
     applyState(s) {
       // Rules come from the server's settings, so every page shows what the server enforces.
       const st = s.settings || {}, num = k => (st[k] === undefined || st[k] === null || isNaN(+st[k])) ? undefined : +st[k];
-      [['min_fixtures', 'minFixturesPerPool'], ['min_fixtures_private', 'minFixturesPrivatePool'], ['lock_lead_minutes', 'lockLeadMinutes'], ['platform_fee_bps', 'platformFeeBps']]
+      [['min_fixtures', 'minFixturesPerPool'], ['min_fixtures_private', 'minFixturesPrivatePool'], ['lock_lead_minutes', 'lockLeadMinutes'], ['platform_fee_bps', 'platformFeeBps'], ['auto_results_minutes', 'autoResultsMinutes']]
         .forEach(([k, r]) => { if (num(k) !== undefined) C.rules[r] = num(k); });
       if (num('top_up_amount') !== undefined) C.demo.topUpAmount = num('top_up_amount');
       if (Array.isArray(st.entry_levels) && st.entry_levels.length) C.publicEntryLevels = st.entry_levels.map(Number);
@@ -718,11 +732,16 @@
         const mine = d.tickets.filter(k => k.poolId === p.id);
         // Other players' tickets stay private until the lock; placeholders keep the entry count right.
         for (let i = mine.length; i < +p.entries; i++) d.tickets.push({ id: 'x:' + p.id + ':' + i, poolId: p.id, userId: hid('?'), picks: {}, createdAt: 0, updatedAt: 0, revisions: [], placeholder: true });
+        if (Array.isArray(p.board)) {
+          pool.board = p.board.map(b => { const userId = b.mine && me ? me.id : uidFor(b.handle); if (!b.mine) person(userId, b.handle); return { ticketId: b.ticket_id, userId, handle: b.handle, points: +b.points || 0, rank: +b.rank || null, prize: +b.prize || 0, createdAt: t(b.created_at) }; });
+          if (p.pick_counts) { pool.pickCounts = {}; Object.entries(p.pick_counts).forEach(([f, c]) => { pool.pickCounts[fid(f)] = c; }); }
+        }
         const st = p.settlement;
         if (st) {
-          const winners = mine.filter(k => k.prize > 0).map(k => ({ ticketId: k.id, userId: k.userId, amount: k.prize }));
+          const winners = pool.board ? pool.board.filter(b => b.prize > 0).map(b => ({ ticketId: b.ticketId, userId: b.userId, amount: b.prize, correct: b.points }))
+            : mine.filter(k => k.prize > 0).map(k => ({ ticketId: k.id, userId: k.userId, amount: k.prize }));
           pool.settlement = { type: st.kind, at: t(st.settled_at), by: 'admin', breakdown: { entries: st.entries, pot: +st.pot_ugx, platformFee: +st.platform_fee_ugx, prize: +st.prize_ugx }, winners, share: +st.share_ugx, remainder: +st.remainder_ugx, topScore: st.top_score, countingFixtures: st.counting_fixtures,
-            ranks: mine.map(k => ({ ticketId: k.id, userId: k.userId, correct: k.correct || 0, rank: k.rank || null })), refunds: [] };
+            ranks: pool.board ? pool.board.map(b => ({ ticketId: b.ticketId, userId: b.userId, correct: b.points, rank: b.rank })) : mine.map(k => ({ ticketId: k.id, userId: k.userId, correct: k.correct || 0, rank: k.rank || null })), refunds: [] };
         }
         d.pools.push(pool);
       }

@@ -29,10 +29,10 @@ WP.page('group.html', main => {
         <div style="font:900 34px var(--head);letter-spacing:.12em;text-align:center;padding:12px;border:2px dashed var(--line);border-radius:14px;margin-bottom:10px">${esc(g.inviteCode)}</div>
         <div class="row"><button class="btn ghost small" id="cc">Copy code</button><button class="btn ghost small" id="cl">${WP.icon('share')} Copy invite link</button>${owner ? '<button class="btn ghost small" id="rg">New code</button>' : ''}</div>
         <p class="fine" style="margin-top:8px;overflow-wrap:anywhere">${esc(link)}</p></section>` : ''}
-      ${owner && !g.server ? `<section class="card"><h2>Group settings</h2><form id="sf" novalidate>
+      ${owner ? `<section class="card"><h2>Group settings</h2><form id="sf" novalidate>
         <div class="field"><label for="sn">Name</label><input id="sn" value="${esc(g.name)}" maxlength="40"></div>
         <div class="field"><label for="sd">Description</label><textarea id="sd" maxlength="160">${esc(g.description)}</textarea></div>
-        <div class="field"><label for="si">Initials</label><input id="si" value="${esc(g.initials)}" maxlength="3"></div>
+        ${g.server ? '' : `<div class="field"><label for="si">Initials</label><input id="si" value="${esc(g.initials)}" maxlength="3"></div>`}
         <label class="check"><input type="checkbox" id="sa" ${g.approvalRequired ? 'checked' : ''}> <span>Approve new members</span></label><br>
         <button class="btn primary">Save settings</button></form></section>` : `<section class="card"><h3>Something wrong?</h3><p class="fine">Report this group if it breaks the rules. An administrator will review it.</p><button class="btn danger small" id="rep">Report group</button></section>`}
     </aside>
@@ -41,7 +41,7 @@ WP.page('group.html', main => {
   on('#cc', () => WP.copy(g.inviteCode)); on('#cl', () => WP.copy(link));
   on('#rg', () => WP.confirm('Replace invite code?', '<p>The old code and links stop working. People already in the group stay in.</p>', 'Replace code', () => { WP.run(() => api.regenerateInvite(g.id), 'New invite code created').then(() => WP.refresh()); }));
   main.querySelectorAll('[data-act]').forEach(b => b.onclick = () => { b.disabled = true; WP.run(() => api.setMember(g.id, b.dataset.u, b.dataset.act), 'Done').then(() => WP.refresh()); });
-  const sf = main.querySelector('#sf'); if (sf) sf.onsubmit = e => { e.preventDefault(); WP.run(() => api.updateGroup(g.id, { name: sf.querySelector('#sn').value, description: sf.querySelector('#sd').value, initials: sf.querySelector('#si').value, approvalRequired: sf.querySelector('#sa').checked }), 'Settings saved').then(() => WP.redraw()); };
+  const sf = main.querySelector('#sf'); if (sf) sf.onsubmit = e => { e.preventDefault(); WP.run(() => api.updateGroup(g.id, Object.assign({ name: sf.querySelector('#sn').value, description: sf.querySelector('#sd').value, approvalRequired: sf.querySelector('#sa').checked }, sf.querySelector('#si') ? { initials: sf.querySelector('#si').value } : {})), 'Settings saved').then(() => WP.refresh()); };
   on('#rep', () => WP.dialog(`<h2>Report ${esc(g.name)}</h2><form id="rf"><div class="field"><label for="rr">What's the problem?</label><textarea id="rr" maxlength="300" required></textarea></div><p class="form-err" id="re"></p><button class="btn primary">Send report</button></form>`, d => {
     d.querySelector('#rf').onsubmit = e => { e.preventDefault(); Promise.resolve().then(() => api.reportGroup(g.id, d.querySelector('#rr').value)).then(() => { d.close(); WP.toast('Report sent to the admin team', 'ok'); }, x => { d.querySelector('#re').textContent = x.message; }); };
   }));

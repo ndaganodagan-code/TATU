@@ -129,6 +129,37 @@ SELECT pg_temp.expect_fail(format($q$ SELECT public.api_admin_update_settings(js
 SELECT pg_temp.expect_fail(format($q$ SELECT public.api_admin_update_settings(jsonb_build_object('admin_id', %L, 'values', '{"lock_lead_minutes": 500}'::JSONB)) $q$, :'A'), 'between 0 and 120');
 SELECT public.api_admin_update_settings(jsonb_build_object('admin_id', :'A', 'values', '{"min_fixtures": 20, "platform_fee_bps": 0}'::JSONB));
 
+-- leaderboards: only your own tickets, standings with points, pick totals
+SELECT public.api_state('{"user_id":"00000000-0000-0000-0000-000000000003"}') AS st3 \gset
+SELECT pg_temp.eq((SELECT count(*) FROM jsonb_array_elements(:'st3'::JSONB -> 'tickets') t WHERE t ->> 'pool_id' = :'pool')::INT, 1, 'only own ticket in state');
+SELECT pg_temp.eq((SELECT jsonb_array_length(x -> 'board') FROM jsonb_array_elements(:'st3'::JSONB -> 'pools') x WHERE x ->> 'id' = :'pool'), 3, 'board has every ticket');
+SELECT pg_temp.eq((SELECT bool_or(b ? 'picks') FROM jsonb_array_elements(:'st3'::JSONB -> 'pools') x, jsonb_array_elements(x -> 'board') b WHERE x ->> 'id' = :'pool'), false, 'board has no picks');
+SELECT pg_temp.eq((SELECT (b ->> 'points')::INT FROM jsonb_array_elements(:'st3'::JSONB -> 'pools') x, jsonb_array_elements(x -> 'board') b WHERE x ->> 'id' = :'pool' AND (b ->> 'rank')::INT = 1 LIMIT 1), 15, 'top points');
+SELECT pg_temp.eq((SELECT x -> 'pick_counts' IS NOT NULL FROM jsonb_array_elements(:'st3'::JSONB -> 'pools') x WHERE x ->> 'id' = :'pool'), true, 'pick totals');
+
+-- group settings and admin group tools
+SELECT public.api_update_group(jsonb_build_object('user_id', '00000000-0000-0000-0000-000000000001', 'group_id', :'g'::JSONB ->> 'id', 'name', 'Ntinda Ballers FC', 'approval_required', true));
+SELECT pg_temp.eq((SELECT name FROM public.groups WHERE id = (:'g'::JSONB ->> 'id')::UUID), 'Ntinda Ballers FC', 'group renamed');
+SELECT pg_temp.expect_fail(format($q$ SELECT public.api_update_group(jsonb_build_object('user_id', '00000000-0000-0000-0000-000000000002', 'group_id', %L, 'name', 'Mine now')) $q$, :'g'::JSONB ->> 'id'), 'Only the group owner');
+SELECT public.api_report(jsonb_build_object('user_id', '00000000-0000-0000-0000-000000000002', 'target_type', 'group', 'target_id', :'g'::JSONB ->> 'id', 'reason', 'Spam invites'));
+SELECT public.api_admin_groups(jsonb_build_object('admin_id', :'A')) AS ag \gset
+SELECT pg_temp.eq((:'ag'::JSONB -> 'reports' -> 0 ->> 'target_name'), 'Ntinda Ballers FC', 'report lists the group');
+SELECT pg_temp.expect_fail($q$ SELECT public.api_admin_groups('{"admin_id":"00000000-0000-0000-0000-000000000001"}') $q$, 'Admins only');
+SELECT public.api_admin_resolve_report(jsonb_build_object('admin_id', :'A', 'report_id', :'ag'::JSONB -> 'reports' -> 0 ->> 'id', 'action', 'suspend'));
+SELECT pg_temp.eq((SELECT suspended_at IS NOT NULL FROM public.groups WHERE id = (:'g'::JSONB ->> 'id')::UUID), true, 'group suspended by report');
+SELECT public.api_admin_set_group_suspended(jsonb_build_object('admin_id', :'A', 'group_id', :'g'::JSONB ->> 'id', 'suspended', false));
+SELECT pg_temp.eq((SELECT suspended_at IS NULL FROM public.groups WHERE id = (:'g'::JSONB ->> 'id')::UUID), true, 'group restored');
+
+-- automatic results: feed results 4 hours old confirm, then a pool with all results in settles itself
+SELECT public.api_sync_fixtures(jsonb_build_object('provider', 'test', 'fixtures', (SELECT jsonb_agg(jsonb_build_object('providerRef', 'auto:' || i, 'gwId', 'w20990101', 'home', 'Auto H' || i, 'away', 'Auto A' || i,
+  'kickoff', (extract(epoch FROM now() - interval '4 hours') * 1000)::BIGINT, 'status', 'final', 'result90', jsonb_build_object('home', 1, 'away', 0))) FROM generate_series(1, 2) i)));
+INSERT INTO public.pools (game_week_id, kind, name, entry_fee_ugx) VALUES ('w20990101', 'public', 'Auto pool', 1000) RETURNING id AS autopool \gset
+INSERT INTO public.pool_fixtures SELECT :'autopool', id FROM public.fixtures WHERE provider_ref LIKE 'auto:%';
+SELECT public.api_auto_results('{}') AS ar \gset
+SELECT pg_temp.eq((:'ar'::JSONB ->> 'confirmed')::INT >= 2, true, 'feed results auto-confirmed');
+SELECT pg_temp.eq(public.pool_state(:'autopool'), 'settled', 'pool auto-settled');
+SELECT pg_temp.eq((SELECT count(*) FROM public.fixtures WHERE result_source = 'admin' AND result_confirmed_at IS NULL)::INT, 0, 'admin results untouched');
+
 -- read endpoints run
 SELECT jsonb_array_length(public.api_pools('{"user_id":"00000000-0000-0000-0000-000000000001"}')) AS pools,
        jsonb_array_length(public.api_my_tickets('{"user_id":"00000000-0000-0000-0000-000000000001"}')) AS tickets,
