@@ -14,6 +14,14 @@ WP.page('create-pool.html', main => {
   const members = g.members.filter(m => m.status === 'member').length;
   const render = () => {
     const chosen = fxAll.filter(f => st.sel.has(f.id));
+    const cn = main.querySelector('#cpN'), ct = main.querySelector('#cpT');
+    if (cn) {
+      const before = cn.textContent;
+      cn.textContent = chosen.length + (chosen.length < MIN ? ' / ' + MIN : '');
+      ct.textContent = chosen.length < MIN ? 'ticked · ' + (MIN - chosen.length) + ' more needed' : 'matches ticked · ready';
+      main.querySelector('#cpGo').classList.toggle('dim', chosen.length < MIN);
+      if (before !== cn.textContent) { cn.classList.remove('bump'); void cn.offsetWidth; cn.classList.add('bump'); }
+    }
     const lock = chosen.length ? E.lockTime(chosen, C.rules.lockLeadMinutes) : null;
     const validFee = Number.isSafeInteger(st.fee) && st.fee >= C.privatePoolFee.min && st.fee <= C.privatePoolFee.max && st.fee % C.privatePoolFee.step === 0;
     main.querySelector('#pv').innerHTML = `<h3>Preview</h3><dl class="kv"><dt>Matches</dt><dd>${chosen.length}${chosen.length < fxAll.length ? ' of ' + fxAll.length + ' available' : ' (all available)'}${chosen.length < MIN ? '<div class="form-err">Tick at least ' + MIN + ' matches (' + (MIN - chosen.length) + ' more).</div>' : ''}</dd><dt>Locks</dt><dd>${lock ? fmt.when(lock) : '–'}</dd><dt>Visible to</dt><dd>${members} group members only</dd></dl>
@@ -30,7 +38,7 @@ WP.page('create-pool.html', main => {
     <fieldset style="border:0;padding:0;margin:0 0 14px"><legend style="font-weight:600;margin-bottom:6px">Fixtures <button type="button" class="linkbtn fine" id="all">Select all</button> · <button type="button" class="linkbtn fine" id="none">Clear</button></legend>
       <ul class="list">${fxAll.map(f => `<li><label class="check" style="width:100%"><input type="checkbox" value="${esc(f.id)}" ${st.sel.has(f.id) ? 'checked' : ''}><span class="grow"><b>${esc(f.home)} v ${esc(f.away)}</b><div class="sub">${fmt.when(f.kickoff)}${f.league ? ' · ' + esc(f.league) : ''}</div></span></label></li>`).join('')}</ul></fieldset>
     <p class="form-err" id="err" role="alert"></p>
-    <button class="btn primary">Create pool</button>
+    <div class="dockbar"><div class="txt"><b id="cpN">0 / ${MIN}</b><span id="cpT">matches ticked</span></div><button class="btn primary" id="cpGo">Create pool ${WP.icon('arrow')}</button></div>
   </form><aside class="sticky"><section class="card" id="pv"></section></aside></div>`;
   const f = main.querySelector('#f');
   f.querySelector('#gw').onchange = e => { st.gw = e.target.value; st.sel = null; st.name = ''; WP.redraw(); };
