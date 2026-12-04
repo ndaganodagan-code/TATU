@@ -33,7 +33,7 @@ WP.page('index.html', main => {
     <div>
       <h1>Call every match. <span>Share the pot.</span></h1>
       <p class="lead">Pick Home, Draw or Away for each fixture in the game week. The ticket with the most correct calls takes the prize pot. Ties split it equally. No odds, just your football brain.</p>
-      <div class="row"><a class="btn primary" href="${main5 ? 'ticket.html#' + esc(main5.id) : 'pools.html'}">Make your picks ${WP.icon('arrow')}</a><a class="btn ghost-l" href="#how">How it works</a></div>
+      <div class="row"><a class="btn primary" href="${main5 ? 'ticket.html#' + esc(main5.id) : 'pools.html'}">Make your picks ${WP.icon('arrow')}</a><button type="button" class="btn ghost-l" data-how aria-expanded="false" aria-controls="how">How it works</button></div>
       <div class="hero-stats">
         <div><b>${open.length}</b>open pools</div>
         <div><b>${main5 ? fmt.countdown(main5.lockAt - now) : '–'}</b>until ${esc(gw.name)} locks</div>
@@ -53,7 +53,7 @@ WP.page('index.html', main => {
     <div class="demo-note" role="note">${WP.icon('info')}<span><strong>Demo only — no real money or payable prizes.</strong> Every balance, entry and prize on this site is simulated. Clubs, fixtures and players are sample data. Real-money play stays switched off until the operator has the licences and approvals Uganda requires.</span></div>
   </div>
 
-  <section class="wrap" id="how">
+  <section class="wrap" id="how" hidden>
     <div class="pagehead"><div><h2>How a pool works</h2><p>One ticket per pool. Every pool has its own pot, so players at different entry levels never share a prize.</p></div></div>
     <div class="how">
       <div><span class="k" style="background:var(--lime)">1</span><h3>Pick every fixture</h3><p>Choose Home win, Draw or Away win for each match. Results count after 90 minutes plus stoppage time.</p></div>
@@ -90,6 +90,16 @@ WP.page('index.html', main => {
     b.textContent = open ? 'Show fewer' : b.dataset.label;
   }));
   main.querySelectorAll('[data-more]').forEach(b => { b.dataset.label = b.textContent; });
+
+  const howBtn = main.querySelector('[data-how]'), how = main.querySelector('#how');
+  const showHow = open => {
+    how.hidden = !open;
+    howBtn.setAttribute('aria-expanded', open);
+    howBtn.textContent = open ? 'Hide how it works' : 'How it works';
+    if (open) how.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+  howBtn.addEventListener('click', () => showHow(how.hidden));
+  if (location.hash === '#how') showHow(true);
 
   main.querySelectorAll('.mini button').forEach(b => b.addEventListener('click', () => {
     const f = b.dataset.f;
