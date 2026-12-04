@@ -41,7 +41,8 @@ export function createSupabase({ url, serviceKey, anonKey }) {
   }
 
   return {
-    rpc: (fn, args) => request('/rest/v1/rpc/' + fn, { method: 'POST', body: args }),
+    // Each api_* function takes one JSONB parameter named p, so arguments are wrapped as { p: ... }.
+    rpc: (fn, args) => request('/rest/v1/rpc/' + fn, { method: 'POST', body: { p: args } }),
     auth: {
       createUser: attrs => request('/auth/v1/admin/users', { method: 'POST', body: attrs }),
       deleteUser: id => request('/auth/v1/admin/users/' + encodeURIComponent(id), { method: 'DELETE' }),

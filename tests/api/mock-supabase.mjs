@@ -53,7 +53,9 @@ export function startMockSupabase() {
     if (url.pathname === '/auth/v1/user') { const id = tokens.get(bearer); return id ? out(200, { id }) : out(401, { msg: 'invalid JWT' }); }
     if (url.pathname.startsWith('/auth/v1/logout')) { tokens.delete(bearer); return out(204, {}); }
     if ((m = /^\/rest\/v1\/rpc\/(api_[a-z_]+)$/.exec(url.pathname))) {
-      const r = await psql(`SET ROLE service_role; SELECT public.${m[1]}(:'body'::jsonb);`, { body: JSON.stringify(body) });
+      // Like PostgREST: the body's keys must match the function's parameter names (here just p).
+      if (Object.keys(body).join() !== 'p') return out(404, { code: 'PGRST202', message: 'Could not find the function public.' + m[1] + ' with the given parameters' });
+      const r = await psql(`SET ROLE service_role; SELECT public.${m[1]}(:'body'::jsonb);`, { body: JSON.stringify(body.p) });
       if (r.err) {
         const msg = (/ERROR:\s+(.*)/.exec(r.stderr) || [])[1] || r.stderr;
         const hint = (/HINT:\s+(.*)/.exec(r.stderr) || [])[1] || null;
