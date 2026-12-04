@@ -98,7 +98,7 @@
     const st = WP.fixtureState(f), sc = WP.scoreText(f);
     return '<li class="fx"><div class="fx-when"><b>' + WP.fmt.day(f.kickoff) + '</b><span>' + WP.fmt.time(f.kickoff) + '</span></div>' +
       '<div class="fx-teams"><span class="t">' + WP.crest(f.home) + esc(f.home) + '</span><span class="v">' + (sc ? '<b class="score">' + esc(sc) + '</b>' : 'v') + '</span><span class="t">' + WP.crest(f.away) + esc(f.away) + '</span></div>' +
-      '<div class="fx-meta">' + (f.league ? '<span class="lg">' + esc(f.league) + '</span>' : '') + WP.chip(st) + (f.live && st === 'live' && f.live.minute != null ? '<span class="minute">' + f.live.minute + '′' + (f.sample ? ' (sample)' : '') + '</span>' : '') + '<span class="venue">' + (f.venue ? esc(f.venue) : 'Venue not available') + '</span>' + (f.statusNote ? '<span class="venue">' + esc(f.statusNote) + '</span>' : '') + (extra || '') + '</div></li>';
+      '<div class="fx-meta">' + (f.league ? '<span class="lg">' + esc(f.league) + '</span>' : '') + WP.chip(st) + (f.live && st === 'live' && f.live.minute != null ? '<span class="minute">' + f.live.minute + '′' + (f.sample ? ' (sample)' : '') + '</span>' : '') + (f.venue ? '<span class="venue">' + esc(f.venue) + '</span>' : '') + (f.statusNote ? '<span class="venue">' + esc(f.statusNote) + '</span>' : '') + (extra || '') + '</div></li>';
   };
 
   /* ---------- feedback ---------- */

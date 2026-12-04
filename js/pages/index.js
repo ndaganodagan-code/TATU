@@ -14,6 +14,19 @@ WP.page('index.html', main => {
   const ex = E.potBreakdown(5000, 40, C.rules.platformFeeBps), exTie = E.splitPrize(ex.prize, 2);
   const b5 = main5 ? E.potBreakdown(main5.entryFee, q.poolTickets(main5).length, C.rules.platformFeeBps) : null;
 
+  // Home page match lists: a few results and upcoming matches, the rest behind "See all".
+  const shown = db.fixtures.filter(f => f.published !== false);
+  const realFx = shown.some(f => f.providerRef);
+  const pool = realFx ? shown.filter(f => f.providerRef) : shown;
+  const results = pool.filter(f => f.status === 'final' && f.result).sort((a, b) => b.kickoff - a.kickoff);
+  const upcoming = pool.filter(f => f.status === 'scheduled' && f.kickoff > now).sort((a, b) => a.kickoff - b.kickoff);
+  const matchList = (id, title, list, first, empty) => `
+    <div class="card"><div class="row between"><h2 style="margin:0">${title}</h2>${!realFx ? WP.sampleTag() : ''}</div>
+      ${list.length ? `<ul class="fxlist">${list.slice(0, first).map(f => WP.fixtureRow(f)).join('')}</ul>
+      ${list.length > first ? `<ul class="fxlist" id="more-${id}" hidden>${list.slice(first).map(f => WP.fixtureRow(f)).join('')}</ul>
+      <button class="btn ghost block" style="margin-top:12px" data-more="${id}" aria-expanded="false" aria-controls="more-${id}">See all ${list.length} ${id === 'results' ? 'results' : 'matches'}</button>` : ''}` : `<p class="empty">${empty}</p>`}
+    </div>`;
+
   main.className = '';
   main.innerHTML = `
   <section class="hero band"><img class="loops" src="${esc(C.brand.logoMark)}" alt=""><div class="in">
@@ -58,13 +71,25 @@ WP.page('index.html', main => {
 
   <section class="wrap">
     <div class="split">
-      <div class="card"><div class="row between"><h2 style="margin:0">${esc(gw.name)} fixtures</h2>${gwFx.some(f => f.sample) ? WP.sampleTag() : ''}</div><p class="fine">Times in East Africa Time (${esc(C.tzLabel)}). ${gwFx.some(f => f.sample) ? 'Sample clubs, not real teams.' : 'Fixtures and scores from ' + esc((WP.db.feed || {}).provider || 'the data provider') + '.'}</p><ul class="fxlist">${gwFx.map(f => WP.fixtureRow(f)).join('')}</ul></div>
+      <div class="stack-gap">
+        ${matchList('results', 'Latest results', results, 5, 'No results yet.')}
+        ${matchList('upcoming', 'Coming up', upcoming, 10, 'No upcoming matches yet.')}
+        <p class="fine">Times in East Africa Time (${esc(C.tzLabel)}). ${realFx ? 'Fixtures and scores from ' + esc((WP.db.feed || {}).provider || 'the data provider') + '. Results count after 90 minutes plus stoppage time.' : 'Sample clubs, not real teams.'}</p>
+      </div>
       <div class="stack-gap">
         <div class="callout"><div><h2>Run a pool with your friends</h2><p>Make a private group, share the invite code, pick the fixtures and set your own entry fee. Same fair rules, only your crew can see it.</p></div><div class="row"><a class="btn dark" href="groups.html#create">Create a group</a><a class="btn ghost" href="groups.html#join" style="border-color:#0D1A2C">Join with a code</a></div></div>
         <div class="card"><h3>${WP.icon('shield')} Play it as a game</h3><p>${C.rules.minAge}+ only. Set a weekly entry limit or take a break from your profile at any time. If football predictions stop being fun, stop and talk to someone you trust.</p><a href="help.html#responsible">Responsible play</a></div>
       </div>
     </div>
   </section>`;
+
+  main.querySelectorAll('[data-more]').forEach(b => b.addEventListener('click', () => {
+    const list = main.querySelector('#more-' + b.dataset.more), open = list.hidden;
+    list.hidden = !open;
+    b.setAttribute('aria-expanded', open);
+    b.textContent = open ? 'Show fewer' : b.dataset.label;
+  }));
+  main.querySelectorAll('[data-more]').forEach(b => { b.dataset.label = b.textContent; });
 
   main.querySelectorAll('.mini button').forEach(b => b.addEventListener('click', () => {
     const f = b.dataset.f;

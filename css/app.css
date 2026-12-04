@@ -333,3 +333,11 @@ code { font-size: 13.5px; background: var(--card-2); padding: 1px 5px; border-ra
 .toast.err::before { content: '⚠ ' } .toast.ok::before { content: '✓ ' }
 label:has(input.sr:focus-visible) [data-sw] { outline: 3px solid var(--focus); outline-offset: 2px }
 .lg { font-weight: 700; color: var(--ink); font-size: 12.5px }
+[hidden] { display: none !important }
+.fx-teams .t { min-width: 0 }
+@media (max-width: 480px) {
+  .fx { grid-template-columns: 64px minmax(0, 1fr); gap: 4px 10px }
+  .fx-teams { font-size: 14px; gap: 6px }
+  .fx-teams .t { gap: 6px }
+  .score { font-size: 16px }
+}
