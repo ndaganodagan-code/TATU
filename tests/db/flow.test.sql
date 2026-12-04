@@ -84,11 +84,11 @@ SELECT pg_temp.eq((public.api_me('{"user_id":"00000000-0000-0000-0000-0000000000
 SELECT pg_temp.expect_fail($q$ UPDATE public.ledger_entries SET amount_ugx = 1 $q$, 'append-only');
 SELECT pg_temp.expect_fail($q$ INSERT INTO public.ledger_entries (txn_id, account, amount_ugx, kind) VALUES (gen_random_uuid(), 'platform', 5, 'prize'); SET CONSTRAINTS ALL IMMEDIATE $q$, 'does not balance');
 
--- groups and a private pool (needs 20 upcoming matches: too few left, so it is refused)
+-- groups and a private pool (needs 10 upcoming matches: too few left, so it is refused)
 SELECT public.api_create_group('{"user_id":"00000000-0000-0000-0000-000000000001","name":"Ntinda Ballers"}') AS g \gset
 SELECT public.api_join_group(jsonb_build_object('user_id', '00000000-0000-0000-0000-000000000002', 'code', :'g'::JSONB ->> 'invite_code'));
 SELECT pg_temp.eq(jsonb_array_length(public.api_group(jsonb_build_object('user_id', '00000000-0000-0000-0000-000000000002', 'group_id', :'g'::JSONB ->> 'id')) -> 'members'), 2, 'members');
-SELECT pg_temp.expect_fail(format($q$ SELECT public.api_create_private_pool(jsonb_build_object('user_id', '00000000-0000-0000-0000-000000000001', 'group_id', %L, 'game_week_id', 'w20990101', 'entry_fee', 3000)) $q$, :'g'::JSONB ->> 'id'), 'at least 20');
+SELECT pg_temp.expect_fail(format($q$ SELECT public.api_create_private_pool(jsonb_build_object('user_id', '00000000-0000-0000-0000-000000000001', 'group_id', %L, 'game_week_id', 'w20990101', 'entry_fee', 3000)) $q$, :'g'::JSONB ->> 'id'), 'at least 10');
 SELECT pg_temp.expect_fail(format($q$ SELECT public.api_create_private_pool(jsonb_build_object('user_id', '00000000-0000-0000-0000-000000000002', 'group_id', %L, 'game_week_id', 'w20990101', 'entry_fee', 3000)) $q$, :'g'::JSONB ->> 'id'), 'owner');
 SELECT pg_temp.expect_fail(format($q$ SELECT public.api_pool(jsonb_build_object('user_id', '00000000-0000-0000-0000-000000000003', 'pool_id', %L)) $q$, gen_random_uuid()), 'not found');
 

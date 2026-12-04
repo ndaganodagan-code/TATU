@@ -36,7 +36,8 @@
       // the full prize. The platform fee is charged on withdrawal instead.
       platformFeeBps: 0, // fee taken from the entry pot at settlement (0 = none)
       withdrawalFeeBps: 1000, // 10.00% deducted from each withdrawal amount
-      minFixturesPerPool: 20, // every pool must include at least this many matches
+      minFixturesPerPool: 20, // every public pool must include at least this many matches
+      minFixturesPrivatePool: 10, // private (group) pools: the owner ticks at least this many
       maxTicketsPerPool: 1, // one ticket per player per pool (configurable later)
       lockLeadMinutes: 5, // pool closes this many minutes before first kick-off
       closingSoonMinutes: 180, // "Closing soon" badge window

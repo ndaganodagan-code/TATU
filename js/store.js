@@ -465,7 +465,8 @@
       const gw = q.gw(gwId); if (!gw) fail('Choose a game week.');
       const fx = [...new Set(fixtureIds)].map(q.fixture);
       if (!fx.length || fx.some(f => !f || f.gwId !== gw.id || !f.published || f.suspended || f.status !== 'scheduled')) fail('Choose at least one scheduled fixture from this game week.');
-      if (fx.length < C.rules.minFixturesPerPool) fail('A pool needs at least ' + C.rules.minFixturesPerPool + ' matches. You chose ' + fx.length + '.');
+      const MINP = C.rules.minFixturesPrivatePool || C.rules.minFixturesPerPool;
+      if (fx.length < MINP) fail('A private pool needs at least ' + MINP + ' matches. You chose ' + fx.length + '.');
       const lockAt = E.lockTime(fx, C.rules.lockLeadMinutes);
       if (lockAt <= now()) fail('The first fixture you chose kicks off too soon. Pick later fixtures.');
       const all = q.gwFixtures(gw.id).filter(f => f.published && !f.suspended && f.status === 'scheduled').length;
