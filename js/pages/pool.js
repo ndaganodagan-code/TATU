@@ -7,7 +7,7 @@ WP.rulesList = (p) => {
     <li><b>Ties:</b> the prize is divided equally between every ticket on the top score.${r.remainderPolicy === 'platform' ? ' Any indivisible shillings go to the platform rounding account and are shown on the results page.' : ''}</li>
     <li><b>Prize:</b> every entry goes into the prize pot, and winnings are credited to your balance in full.</li>
     <li><b>One ticket</b> per player in this pool (${r.maxTicketsPerPool}). You can edit it until the pool locks.</li>
-    <li><b>Lock:</b> ${r.lockLeadMinutes} minutes before the first included match. After that nobody can join, edit or replace a ticket.</li>
+    <li><b>Lock:</b> ${r.lockLeadMinutes ? r.lockLeadMinutes + ' minutes before the first included match' : 'automatically when the first included match kicks off'}. After that nobody can join, edit or replace a ticket.</li>
     <li><b>Results:</b> outcome after 90 minutes plus stoppage time. Extra time and penalties don't count.</li>
     <li><b>Postponed, abandoned or cancelled matches</b> are excluded from scoring and your ticket is left unchanged. ${r.refundIfAllVoid ? 'If every match in the pool is void, entries are credited back.' : 'Entries are not credited back.'}</li>
     <li><b>Payouts</b> are calculated only after an administrator confirms every result.</li></ul>`;

@@ -39,7 +39,7 @@
       minFixturesPerPool: 20, // every public pool must include at least this many matches
       minFixturesPrivatePool: 10, // private (group) pools: the owner ticks at least this many
       maxTicketsPerPool: 1, // one ticket per player per pool (configurable later)
-      lockLeadMinutes: 5, // pool closes this many minutes before first kick-off
+      lockLeadMinutes: 0, // pool locks this many minutes before first kick-off (0 = at kick-off)
       closingSoonMinutes: 180, // "Closing soon" badge window
       outcomeBasis: 'regular_time', // 90 minutes plus stoppage time; no extra time or penalties
       voidPolicy: 'exclude', // postponed / abandoned / cancelled fixtures are excluded from scoring

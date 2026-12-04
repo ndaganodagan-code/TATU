@@ -77,7 +77,7 @@ All in `js/config.js`. Items marked `[DECISION]` there need a business or regula
 | `rules.withdrawalFeeBps` | `1000`: 10% deducted from each withdrawal (shown in the rules and on the withdrawal screen) |
 | `rules.minFixturesPerPool` | `20` matches per pool, public or private |
 | `rules.maxTicketsPerPool` | `1` |
-| `rules.lockLeadMinutes` | `5` minutes before first included kick-off |
+| `rules.lockLeadMinutes` | `0`: pools lock when the first included match kicks off |
 | `rules.outcomeBasis` | `regular_time`: 90 minutes + stoppage; no extra time or penalties |
 | `rules.voidPolicy` | `exclude`: postponed/abandoned/cancelled fixtures don't score; tickets never change |
 | `rules.refundIfAllVoid` | `true`: if every fixture in a pool is void, entries are credited back |

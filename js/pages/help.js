@@ -22,7 +22,7 @@ WP.page('help.html', main => {
       <li>Public pools include at least ${R.minFixturesPerPool} matches; private group pools at least ${R.minFixturesPrivatePool}. The prize pot and tie split are shown before you enter.</li>
       <li>There are no odds. Prizes are never multiplied by odds.</li>
       <li>One ticket per player per pool.</li>
-      <li>A pool closes ${R.lockLeadMinutes} minutes before its first included match. After that, nobody can join, edit a prediction or replace a ticket.</li>
+      <li>A pool locks automatically the moment its first included match kicks off. After that, nobody can join, edit a prediction or replace a ticket.</li>
       <li>Outcomes use the result after 90 minutes plus stoppage time. Extra time and penalties don't count unless a pool's rules say otherwise.</li>
       <li>If a match is postponed, abandoned or cancelled, its status is shown and it is excluded from scoring. Your ticket is never changed. ${R.refundIfAllVoid ? 'If every match in a pool is void, all entries are credited back.' : ''}</li>
       <li>Results entered by hand record their source and time, and an administrator must confirm them before payouts are calculated.</li>
@@ -48,7 +48,7 @@ WP.page('help.html', main => {
     <details><summary><b>What happens to a postponed match?</b></summary><p>It's excluded from scoring for everybody. Your picks stay as you made them.</p></details>
     <details><summary><b>Why do results take time to confirm?</b></summary><p>An administrator checks each result and its source before any payout is calculated.</p></details>
   </article>
-  <aside class="sticky stack-gap"><section class="card"><h3>Current defaults</h3><dl class="kv"><dt>Matches per pool</dt><dd>At least ${R.minFixturesPerPool} public, ${R.minFixturesPrivatePool} private</dd><dt>Withdrawal fee</dt><dd>${fmt.pct(R.withdrawalFeeBps)} of amount withdrawn</dd><dt>Tickets per pool</dt><dd>${R.maxTicketsPerPool}</dd><dt>Lock</dt><dd>${R.lockLeadMinutes} min before first kick-off</dd><dt>Result basis</dt><dd>90 min + stoppage</dd><dt>Void matches</dt><dd>Excluded from scoring</dd><dt>Minimum age</dt><dd>${R.minAge}</dd><dt>Time zone</dt><dd>${esc(C.tzLabel)} (UTC+3)</dd></dl></section>
+  <aside class="sticky stack-gap"><section class="card"><h3>Current defaults</h3><dl class="kv"><dt>Matches per pool</dt><dd>At least ${R.minFixturesPerPool} public, ${R.minFixturesPrivatePool} private</dd><dt>Withdrawal fee</dt><dd>${fmt.pct(R.withdrawalFeeBps)} of amount withdrawn</dd><dt>Tickets per pool</dt><dd>${R.maxTicketsPerPool}</dd><dt>Lock</dt><dd>At the first kick-off</dd><dt>Result basis</dt><dd>90 min + stoppage</dd><dt>Void matches</dt><dd>Excluded from scoring</dd><dt>Minimum age</dt><dd>${R.minAge}</dd><dt>Time zone</dt><dd>${esc(C.tzLabel)} (UTC+3)</dd></dl></section>
     <section class="card" id="contact"><h3>Contact us</h3><p class="fine">Questions, account help or password resets: email <a href="mailto:${esc(C.brand.supportEmail)}">${esc(C.brand.supportEmail)}</a>. For password resets, write from anywhere but include the phone number you signed up with.</p></section></aside></div>`;
   const calc = () => {
     const v = id => Math.max(0, parseInt(main.querySelector(id).value.replace(/[,\s]/g, ''), 10) || 0);

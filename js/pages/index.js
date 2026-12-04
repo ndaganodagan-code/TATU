@@ -56,7 +56,7 @@ WP.page('index.html', main => {
     <div class="pagehead"><div><h2>How a pool works</h2><p>One ticket per pool. Every pool has its own pot, so players at different entry levels never share a prize.</p></div></div>
     <div class="how">
       <div><span class="k" style="background:var(--lime)">1</span><h3>Pick every fixture</h3><p>Choose Home win, Draw or Away win for each match. Results count after 90 minutes plus stoppage time.</p></div>
-      <div><span class="k" style="background:var(--teal)">X</span><h3>Lock before kick-off</h3><p>The pool closes ${C.rules.lockLeadMinutes} minutes before its first match. After that nobody can join, edit or swap a ticket.</p></div>
+      <div><span class="k" style="background:var(--teal)">X</span><h3>Locks at kick-off</h3><p>The pool locks automatically the moment its first match starts. After that nobody can join, edit or swap a ticket.</p></div>
       <div><span class="k" style="background:var(--lilac)">2</span><h3>Most correct wins</h3><p>Each correct call scores one point. The top score takes the prize; ties split it equally.</p></div>
       <div><span class="k" style="background:var(--gold)">Σ</span><h3>Every entry in the pot</h3><p>Example: 40 entries × UGX 5,000 = a ${fmt.ugx(ex.prize)} prize pot, or ${fmt.ugx(exTie.share)} each if two tie. Winnings land in your balance in full.</p></div>
     </div>
