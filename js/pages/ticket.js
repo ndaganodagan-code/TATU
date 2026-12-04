@@ -1,11 +1,13 @@
 /* Prediction ticket builder: pick, review, confirm */
-WP.page('ticket.html', main => {
+/* Shared builder: ticket.html uses it, and pool.html shows it directly while a pool is open.
+   opts.guest lets logged-out visitors pick; they log in at the review step. opts.extra is HTML shown below. */
+WP.ticketBuilder = function (main, opts = {}) {
   const { q, esc, fmt, api } = WP, E = WPEngine;
   const me = q.me(), p = q.pool(WP.hash());
-  if (!me) { try { sessionStorage.setItem('wp-return', location.href); } catch (e) {} main.innerHTML = WP.signInPrompt('make your picks'); return; }
+  if (!me && !opts.guest) { try { sessionStorage.setItem('wp-return', location.href); } catch (e) {} main.innerHTML = WP.signInPrompt('make your picks'); return; }
   if (!p || !q.canSeePool(p, me)) { main.innerHTML = `<section class="card center gate"><h2>Pool not found</h2><p>It may be private to a group you're not in.</p><a class="btn primary" href="pools.html">Browse pools</a></section>`; return; }
   const fx = q.poolFixtures(p), st = q.status(p);
-  const existing = q.myTicket(p, me.id);
+  const existing = me ? q.myTicket(p, me.id) : null;
   if (!E.canEnter(st)) {
     main.innerHTML = `<section class="card center gate">${WP.icon('lock', 'big')}<h2>This pool is ${esc(fmt.statusLabel(st).toLowerCase())}</h2><p>It locked ${fmt.when(p.lockAt)}. Tickets can't be created or changed after the lock time.</p><div class="row center">${existing ? `<a class="btn primary" href="tickets.html#${esc(existing.id)}">View your ticket</a>` : ''}<a class="btn ghost" href="leaderboard.html#${esc(p.id)}">Leaderboard</a></div></section>`; return;
   }
@@ -28,17 +30,19 @@ WP.page('ticket.html', main => {
           <div class="punch">${[['H', '1', 'Home win', f.home], ['D', 'X', 'Draw', 'Level after 90'], ['A', '2', 'Away win', f.away]].map(([k, sym, lbl, who]) => `
             <label><input type="radio" name="${esc(f.id)}" value="${k}" ${picks[f.id] === k ? 'checked' : ''} aria-label="${esc(lbl === 'Draw' ? 'Draw' : who + ' win')}"><span class="k" aria-hidden="true">${sym}</span><span aria-hidden="true">${lbl}</span><span class="who" aria-hidden="true">${esc(who)}</span></label>`).join('')}</div></fieldset>`}</li>`).join('')}</ul>
       </div>
-      <div class="dockbar"><div class="txt"><b id="dockN">${count()} / ${needed.length}</b>${existing ? 'Editing your ticket · no extra charge' : 'Entry ' + fmt.ugx(p.entryFee) + ' (simulated)'}</div><button class="btn primary" id="toReview">Review ticket ${WP.icon('arrow')}</button></div>
+      <div class="dockbar"><div class="txt"><b id="dockN">${count()} / ${needed.length}</b>${existing ? 'Editing your ticket · no extra charge' : 'Entry ' + fmt.ugx(p.entryFee) + ' (simulated)'}</div><button class="btn primary" id="toReview">${me ? 'Review ticket' : 'Log in to enter'} ${WP.icon('arrow')}</button></div>
     </div>
     <aside class="sticky stack-gap"><section class="card"><h3>Quick tools</h3><div class="row"><button class="btn ghost small" id="dip">Lucky dip for empty rows</button><button class="btn ghost small" id="clear">Clear all</button></div><p class="fine" style="margin-top:10px">1 = home win, X = draw, 2 = away win. Each result counts after 90 minutes plus stoppage time.</p></section>
-      <section class="card"><h3>Before you enter</h3>${WP.breakdown(p, q.poolTickets(p).length)}</section></aside></div>`;
+      <section class="card"><h3>Before you enter</h3>${WP.breakdown(p, q.poolTickets(p).length)}</section></aside></div>${opts.extra || ''}`;
     const sync = () => { main.querySelector('#prog').textContent = count() + ' of ' + needed.length + ' picked'; main.querySelector('#dockN').textContent = count() + ' / ' + needed.length; };
-    main.querySelectorAll('.punch input').forEach(i => i.addEventListener('change', () => { picks[i.name] = i.value; sync(); }));
-    main.querySelector('#dip').onclick = () => { needed.forEach(f => { if (!picks[f.id]) picks[f.id] = E.PICKS[Math.floor(Math.random() * 3)]; }); renderPick(); };
-    main.querySelector('#clear').onclick = () => { needed.forEach(f => delete picks[f.id]); renderPick(); };
+    const keep = () => { if (!me) try { sessionStorage.setItem('wp-teaser', JSON.stringify(picks)); } catch (e) {} };
+    main.querySelectorAll('.punch input').forEach(i => i.addEventListener('change', () => { picks[i.name] = i.value; keep(); sync(); }));
+    main.querySelector('#dip').onclick = () => { needed.forEach(f => { if (!picks[f.id]) picks[f.id] = E.PICKS[Math.floor(Math.random() * 3)]; }); keep(); renderPick(); };
+    main.querySelector('#clear').onclick = () => { needed.forEach(f => delete picks[f.id]); keep(); renderPick(); };
     main.querySelector('#toReview').onclick = () => {
       const miss = needed.find(f => !picks[f.id]);
       if (miss) { WP.toast('Pick every fixture first: ' + (needed.length - count()) + ' left.', 'err'); const r = main.querySelector('#row-' + CSS.escape(miss.id)); r.scrollIntoView({ block: 'center' }); r.querySelector('input').focus(); return; }
+      if (!me) { keep(); try { sessionStorage.setItem('wp-return', location.pathname.split('/').pop() + '#' + p.id); } catch (e) {} location.href = 'auth.html#signin'; return; }
       stage = 'review'; render(); window.scrollTo(0, 0);
     };
   }
@@ -90,4 +94,6 @@ WP.page('ticket.html', main => {
   if (main._tk && main._tk.pool === p.id) { stage = main._tk.stage; confirmed = main._tk.confirmed; Object.assign(picks, main._tk.picks); }
   main._tk = { pool: p.id, get stage() { return stage; }, get confirmed() { return confirmed; }, picks };
   render();
-});
+};
+// pool.html loads this file only for the builder, so it sets WP_EMBED_TICKET to skip registering the page.
+if (!window.WP_EMBED_TICKET) WP.page('ticket.html', main => WP.ticketBuilder(main));

@@ -19,6 +19,10 @@ WP.page('pool.html', main => {
     main.innerHTML = `<section class="card center gate"><h2>Pool not found</h2><p>This pool doesn't exist, or it's a private pool and you're not a member of its group.</p><a class="btn primary" href="pools.html">See public pools</a></section>`; return;
   }
   const st = q.status(p), fx = q.poolFixtures(p), tickets = q.poolTickets(p), mine = me && q.myTicket(p, me.id);
+  // While the pool is open, show every match with its Home / Draw / Away options straight away.
+  if (!p.suspended && E.canEnter(st) && WP.ticketBuilder) {
+    return WP.ticketBuilder(main, { guest: true, extra: `<section class="card" style="margin-top:18px"><h2>Pool rules</h2>${WP.rulesList(p)}<p class="fine" style="margin-top:12px"><a href="help.html#rules">Full rules</a></p></section>` });
+  }
   const g = p.groupId && q.group(p.groupId), gw = q.gw(p.gwId);
   const voids = fx.filter(E.isVoid).length;
   let cta;
