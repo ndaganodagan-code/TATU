@@ -28,3 +28,12 @@ so no SMS provider is needed. Set `AUTH_IDENTITY=phone` to use Supabase's phone 
 - Database: `PGHOST=... sh tests/db/run.sh` (local PostgreSQL)
 - API: `node --test tests/api/api.test.mjs`
 - Rules engine: `node --test tests/engine.test.js`
+
+## Live mode (the site on Supabase)
+
+When `/api/config` reports a backend, the site switches to live mode and never shows sample data:
+
+- `GET /api/state` returns everything the visitor may see in one read: fixtures, visible pools (public, plus private pools of the player's groups), the player's tickets (everyone's picks only after a pool locks), groups, wallet and notifications. Logged-out visitors get the public part.
+- `GET /api/groups/preview?code=ABC123` shows which group an invite link is for, before joining.
+- Every action (join a group, approve a member, create a private pool, enter or edit a ticket, demo top-up) goes to the server, then the page reloads its copy from `/api/state`. Pages refresh it every minute.
+- Group settings edits, balance resets and most admin tools that only existed in the demo say "not available on the live site yet" instead of changing only one browser.

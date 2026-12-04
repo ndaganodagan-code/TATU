@@ -68,11 +68,12 @@ WP.ticketBuilder = function (main, opts = {}) {
     main.querySelector('#go').onclick = () => {
       const err = main.querySelector('#err');
       if (!main.querySelector('#ack').checked) { err.textContent = 'Tick the box to confirm.'; return; }
-      try {
-        confirmed = existing ? api.updateTicket(existing.id, picks) : api.enterPool(p.id, picks);
+      const go = main.querySelector('#go'); go.disabled = true; err.textContent = '';
+      Promise.resolve().then(() => existing ? api.updateTicket(existing.id, picks) : api.enterPool(p.id, picks)).then(t => {
+        confirmed = t;
         try { sessionStorage.removeItem('wp-teaser'); } catch (e) {}
         stage = 'done'; WP.refresh(); window.scrollTo(0, 0);
-      } catch (x) { err.textContent = x.userFacing ? x.message : 'Something went wrong.'; }
+      }, x => { go.disabled = false; err.textContent = x.userFacing ? x.message : 'Something went wrong.'; });
     };
   }
 

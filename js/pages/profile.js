@@ -37,12 +37,12 @@ WP.page('profile.html', main => {
     e.preventDefault();
     const name = main.querySelector('#n').value, district = main.querySelector('#d').value;
     try {
-      if (me.server && WP.backend.enabled) api.adoptAccount((await WP.backend.call('PATCH', '/api/me', { full_name: name, district })).user);
+      if (me.server && WP.backend.enabled) { await WP.backend.call('PATCH', '/api/me', { full_name: name, district }); await WP.backend.sync(false); }
       else { me.district = district.trim(); api.updateProfile({ name, handle: main.querySelector('#h').value }); }
       WP.toast('Profile saved', 'ok'); WP.refresh();
     } catch (x) { main.querySelector('#pe').textContent = x.message; }
   };
-  main.querySelector('#settings').onsubmit = e => { e.preventDefault(); WP.try(() => api.updateProfile({ prefs: { notifyResults: main.querySelector('#nr').checked, notifyClosing: main.querySelector('#nc').checked, weeklyLimit: main.querySelector('#wl').value.replace(/[,\s]/g, '') } }), 'Settings saved'); };
-  main.querySelectorAll('[data-brk]').forEach(b => b.onclick = () => WP.confirm('Take a ' + b.dataset.brk + '-day break?', '<p>You won\'t be able to enter any pool until the break ends. This can\'t be undone early.</p>', 'Start break', () => { api.takeBreak(+b.dataset.brk); WP.redraw(); }));
+  main.querySelector('#settings').onsubmit = e => { e.preventDefault(); WP.run(() => api.updateProfile({ prefs: { notifyResults: main.querySelector('#nr').checked, notifyClosing: main.querySelector('#nc').checked, weeklyLimit: main.querySelector('#wl').value.replace(/[,\s]/g, '') } }), 'Settings saved'); };
+  main.querySelectorAll('[data-brk]').forEach(b => b.onclick = () => WP.confirm('Take a ' + b.dataset.brk + '-day break?', '<p>You won\'t be able to enter any pool until the break ends. This can\'t be undone early.</p>', 'Start break', () => WP.run(() => api.takeBreak(+b.dataset.brk), 'Break started').then(() => WP.refresh())));
   main.querySelectorAll('[data-as]').forEach(b => b.onclick = () => { api.signInAs(b.dataset.as); WP.refresh(); });
 });

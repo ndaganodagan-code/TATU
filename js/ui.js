@@ -108,6 +108,8 @@
     const t = document.createElement('div'); t.className = 'toast ' + (kind || ''); t.textContent = msg; host.appendChild(t);
     setTimeout(() => t.remove(), 4200);
   };
+  // Like WP.try, for actions that may go to the server: always returns a promise (undefined on failure).
+  WP.run = (fn, ok) => Promise.resolve().then(fn).then(r => { if (ok) WP.toast(ok, 'ok'); return r; }, e => { WP.toast(e && e.userFacing ? e.message : 'Something went wrong. Please try again.', 'err'); console.error(e); return undefined; });
   WP.try = (fn, ok) => { try { const r = fn(); if (ok) WP.toast(ok, 'ok'); return r; } catch (e) { WP.toast(e.userFacing ? e.message : 'Something went wrong: ' + e.message, 'err'); console.error(e); return undefined; } };
   WP.dialog = (html, onMount) => {
     const d = document.createElement('dialog'); d.className = 'dlg'; d.innerHTML = '<form method="dialog" class="dlg-x"><button class="iconbtn" aria-label="Close">' + WP.icon('cross') + '</button></form>' + html;
@@ -136,7 +138,8 @@
     const header = document.createElement('div');
     header.innerHTML =
       '<a class="skip" href="#main">Skip to content</a>' +
-      '<div class="ribbon" role="note"><strong>Demo mode</strong><span>Simulated UGX only · No real money or payable prizes · ' + (WP.db.feed ? 'Fixtures and scores from ' + esc(WP.db.feed.provider) + ' · Sample players' : 'Sample fixtures and players') + '</span>' + (off ? '<span class="clock">Demo clock +' + Math.round(off / 3600e3) + 'h</span>' : '') + '</div>' +
+      (WP.db.live ? '<div class="ribbon" role="note"><strong>Play money</strong><span>Simulated UGX only · No real money or payable prizes' + (WP.db.feed ? ' · Fixtures and scores from ' + esc(WP.db.feed.provider) : '') + '</span></div>' :
+      '<div class="ribbon" role="note"><strong>Demo mode</strong><span>Simulated UGX only · No real money or payable prizes · ' + (WP.db.feed ? 'Fixtures and scores from ' + esc(WP.db.feed.provider) + ' · Sample players' : 'Sample fixtures and players') + '</span>' + (off ? '<span class="clock">Demo clock +' + Math.round(off / 3600e3) + 'h</span>' : '') + '</div>') +
       '<header class="top"><div class="top-in">' +
       '<a class="brand" href="index.html"><img src="' + esc(C.brand.logoMark) + '" alt="" width="36" height="36"><span>' + esc(C.brand.name) + '</span></a>' +
       '<nav class="mainnav" aria-label="Main">' + NAV.map(n => '<a href="' + n[0] + '"' + (active === n[0] ? ' aria-current="page"' : '') + '>' + n[1] + '</a>').join('') + (me && me.role === 'admin' ? '<a href="admin.html"' + (active === 'admin.html' ? ' aria-current="page"' : '') + '>Admin</a>' : '') + '</nav>' +
@@ -161,7 +164,10 @@
       WP.boot();
       shell(file);
       const main = document.getElementById('main');
-      const draw = () => { try { render(main); } catch (e) { console.error(e); main.innerHTML = '<section class="card"><h2>Something went wrong</h2><p>' + esc(e.message) + '</p></section>'; } };
+      const draw = () => { try {
+        // Live site: wait for the first load from the server before drawing a page.
+        if (WP.db.live && !WP.db.loadedAt) { main.innerHTML = WP.db.loadError ? '<section class="card center gate"><h2>Can\'t reach TATU</h2><p class="muted">Check your connection and try again.</p><button class="btn primary" onclick="location.reload()">Try again</button></section>' : '<section class="card center gate"><h2>Loading…</h2><p class="muted">Getting the latest pools and matches.</p></section>'; return; }
+        render(main); } catch (e) { console.error(e); main.innerHTML = '<section class="card"><h2>Something went wrong</h2><p>' + esc(e.message) + '</p></section>'; } };
       WP.redraw = draw; draw();
       // Real fixtures: load data/fixtures.json written by server/sync.mjs (absent in the demo preview).
       const feed = () => { try { fetch('data/fixtures.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => { if (j && WP.api.mergeFeed(j)) WP.refresh(); }).catch(() => {}); } catch (e) {} };

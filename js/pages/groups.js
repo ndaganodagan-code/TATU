@@ -46,8 +46,9 @@ WP.page('groups.html', main => {
   prev();
   main.querySelector('#cf').onsubmit = e => {
     e.preventDefault();
-    try { const g = api.createGroup({ name: main.querySelector('#gname').value, description: main.querySelector('#gdesc').value, initials: main.querySelector('#gini').value, color: main.querySelector('[name=gcol]:checked').value, image, approvalRequired: main.querySelector('#gappr').checked }); location.href = 'group.html#' + g.id; }
-    catch (x) { main.querySelector('#cerr').textContent = x.userFacing ? x.message : 'Something went wrong.'; }
+    const btn = e.submitter || main.querySelector('#cf button[type=submit], #cf button'); if (btn) btn.disabled = true;
+    Promise.resolve().then(() => api.createGroup({ name: main.querySelector('#gname').value, description: main.querySelector('#gdesc').value, initials: main.querySelector('#gini').value, color: main.querySelector('[name=gcol]:checked').value, image, approvalRequired: main.querySelector('#gappr').checked })).then(g => { location.href = 'group.html#' + g.id; },
+      x => { if (btn) btn.disabled = false; main.querySelector('#cerr').textContent = x.userFacing ? x.message : 'Something went wrong.'; });
   };
   main.querySelector('#jf').onsubmit = e => { e.preventDefault(); location.href = 'join.html#' + encodeURIComponent(main.querySelector('#code').value.trim().toUpperCase()); };
   const h = WP.hash(); if (h === 'create' || h === 'join') setTimeout(() => { const el = main.querySelector('#' + h); el.scrollIntoView(); const i = el.querySelector('input'); if (i) i.focus(); }, 50);

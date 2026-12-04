@@ -35,10 +35,18 @@
 
   /* ---------- helpers ---------- */
   let db;
-  const now = () => Date.now() + (db ? db.clockOffset : 0);
+  const now = () => Date.now() + (db ? (db.live ? db.serverOffset || 0 : db.clockOffset) : 0);
   const uid = p => p + '_' + Math.random().toString(36).slice(2, 8) + (db ? (db.seq++).toString(36) : '');
   function fail(msg) { const e = new Error(msg); e.userFacing = true; throw e; }
-  function save() { writeRaw(JSON.stringify(db)); }
+  // Live mode (site connected to the TATU server): the page keeps a copy of the server's data
+  // under its own key, so sample data never mixes with real accounts, pools or groups.
+  const SKEY = 'tatu-live-v1', MODE = 'tatu-mode';
+  const liveFlag = () => { try { return !!store && store.getItem(MODE) === 'live'; } catch (e) { return false; } };
+  function save() {
+    if (db && db.live) { try { if (store) store.setItem(SKEY, JSON.stringify(db)); } catch (e) {} return; }
+    writeRaw(JSON.stringify(db));
+  }
+  function emptyDb() { return { version: 2, live: true, createdAt: Date.now(), clockOffset: 0, seq: 1, session: { userId: null }, users: [], groups: [], gameWeeks: [], fixtures: [], pools: [], tickets: [], ledger: [], notifications: [], audit: [], reports: [] }; }
   function mulberry32(a) { return function () { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
   const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
   function code(rnd) { let s = ''; for (let i = 0; i < 6; i++) s += CODE_CHARS[Math.floor((rnd || Math.random)() * CODE_CHARS.length)]; return s; }
@@ -606,6 +614,7 @@
        provider fixtures; results arrive UNCONFIRMED and never overwrite a confirmed
        or settled result. Never invents data: only what the feed contains. */
     mergeFeed(feed) {
+      if (db.live) return false; // live mode: fixtures come from the server state
       if (!feed || !feed.provider || !Array.isArray(feed.fixtures) || !feed.fixtures.length || !Array.isArray(feed.gameWeeks)) return false;
       if (db.feed && db.feed.generatedAt >= feed.generatedAt) return false;
       const num = s => parseInt(String(s).replace(/\D/g, '').slice(2), 10) || 0;
@@ -652,13 +661,101 @@
       save(); return true;
     },
 
+    /* ---------- live mode ---------- */
+    isLive: () => !!(db && db.live),
+    // Switch this browser to live mode (or back to the in-browser demo).
+    setLive(on) {
+      try { if (store) { if (on) store.setItem(MODE, 'live'); else { store.removeItem(MODE); store.removeItem(SKEY); } } } catch (e) {}
+      if (on && !(db && db.live)) db = emptyDb();
+      if (!on && db && db.live) { try { db = JSON.parse(readRaw() || 'null'); } catch (e) { db = null; } if (!db || db.version !== 2 || db.live) seed(); }
+      WP.db = db;
+    },
+    // Rebuilds this page's data from GET /api/state. Server ids are kept, so every
+    // action can be sent back to the server unchanged. Fixture ids get an "f" prefix.
+    applyState(s) {
+      const d = emptyDb(), t = v => (v ? Date.parse(v) : 0) || 0, fid = id => 'f' + id;
+      const me = s.me || null, anyone = { notifyResults: true, notifyClosing: true, weeklyLimit: 0, breakUntil: 0 };
+      d.serverOffset = t(s.server_time) ? t(s.server_time) - Date.now() : 0;
+      const users = new Map();
+      const person = (id, handle, name) => { if (!users.has(id)) users.set(id, { id, name: name || handle || 'Player', handle: handle || 'player', contact: '', role: 'user', status: 'active', sample: false, createdAt: 0, ageConfirmed: true, prefs: { ...anyone } }); return users.get(id); };
+      const hid = h => 'h:' + h;
+      if (me) {
+        users.set(me.id, { id: me.id, name: me.full_name, handle: me.handle, contact: me.phone, role: me.role === 'admin' ? 'admin' : 'user', status: me.status, sample: false, server: true, createdAt: t(me.created_at), ageConfirmed: true, district: me.district || '', email: me.email || '',
+          prefs: { notifyResults: me.notify_results !== false, notifyClosing: me.notify_closing !== false, weeklyLimit: me.weekly_limit || 0, breakUntil: t(me.break_until) } });
+        d.session.userId = me.id;
+      }
+      const uidFor = h => (me && h === me.handle ? me.id : hid(h));
+      d.gameWeeks = (s.weeks || []).map(w => ({ id: w.id, number: parseInt(w.id.slice(1), 10) || 0, name: w.name, startsAt: t(w.starts_at), endsAt: t(w.ends_at), published: true, createdAt: 0, provider: 'server' }));
+      const providers = new Set();
+      d.fixtures = (s.fixtures || []).map(f => {
+        if (f.provider && f.provider !== 'manual') providers.add(f.provider);
+        const r = f.result;
+        return { id: fid(f.id), serverId: f.id, providerRef: f.ref || '', gwId: f.week, league: f.league || '', home: f.home, away: f.away, venue: f.venue || '', kickoff: t(f.kickoff_at), status: f.status, statusNote: f.note || '', published: true, suspended: false,
+          live: f.live && f.live.home != null ? { home: f.live.home, away: f.live.away, minute: f.live.minute } : null,
+          result: r ? { home: r.home, away: r.away, source: r.source || f.provider, enteredBy: 'provider', enteredAt: 0, confirmedBy: r.confirmed_at ? 'admin' : null, confirmedAt: t(r.confirmed_at) || null } : null,
+          source: f.provider };
+      });
+      if (providers.size) d.feed = { provider: [...providers][0], generatedAt: Date.now(), note: '', fixtures: d.fixtures.length };
+      const fxById = new Map(d.fixtures.map(f => [f.id, f]));
+      // Tickets: mine always; everyone's once a pool has locked.
+      for (const k of s.tickets || []) {
+        const uid = k.mine && me ? me.id : uidFor(k.handle);
+        if (!k.mine) person(uid, k.handle);
+        const picks = {}; Object.entries(k.picks || {}).forEach(([f, v]) => { picks[fid(f)] = v; });
+        d.tickets.push({ id: k.id, poolId: k.pool_id, userId: uid, picks, createdAt: t(k.created_at), updatedAt: t(k.updated_at), revisions: [], correct: k.correct, rank: k.rank, prize: k.prize || 0 });
+      }
+      for (const p of s.pools || []) {
+        const fx = (p.fixture_ids || []).map(fid).filter(id => fxById.has(id));
+        const pool = { id: p.id, type: p.kind === 'private' ? 'private' : 'public', groupId: p.group_id || null, gwId: p.week, name: p.name, entryFee: +p.entry_fee, fixtureIds: fx, subsetLabel: '',
+          lockAt: E.lockTime(fx.map(id => fxById.get(id)), C.rules.lockLeadMinutes), rules: { ...C.rules }, suspended: !!p.suspended, suspendReason: '', settlement: null, createdBy: p.created_by || 'server', createdAt: t(p.created_at), published: true, server: true };
+        const mine = d.tickets.filter(k => k.poolId === p.id);
+        // Other players' tickets stay private until the lock; placeholders keep the entry count right.
+        for (let i = mine.length; i < +p.entries; i++) d.tickets.push({ id: 'x:' + p.id + ':' + i, poolId: p.id, userId: hid('?'), picks: {}, createdAt: 0, updatedAt: 0, revisions: [], placeholder: true });
+        const st = p.settlement;
+        if (st) {
+          const winners = mine.filter(k => k.prize > 0).map(k => ({ ticketId: k.id, userId: k.userId, amount: k.prize }));
+          pool.settlement = { type: st.kind, at: t(st.settled_at), by: 'admin', breakdown: { entries: st.entries, pot: +st.pot_ugx, platformFee: +st.platform_fee_ugx, prize: +st.prize_ugx }, winners, share: +st.share_ugx, remainder: +st.remainder_ugx, topScore: st.top_score, countingFixtures: st.counting_fixtures,
+            ranks: mine.map(k => ({ ticketId: k.id, userId: k.userId, correct: k.correct || 0, rank: k.rank || null })), refunds: [] };
+        }
+        d.pools.push(pool);
+      }
+      if (users.has(hid('?')) === false) person(hid('?'), 'player', 'Player');
+      for (const g of s.groups || []) {
+        const members = (g.members || []).map(m => {
+          const id = m.user_id || uidFor(m.handle);
+          if (!users.has(id)) person(id, m.handle, m.name);
+          return { userId: id, role: m.role, status: m.status, joinedAt: t(m.joined_at) };
+        });
+        if (me && !members.some(m => m.userId === me.id)) members.push({ userId: me.id, role: g.my_role || 'member', status: g.my_status, joinedAt: 0 });
+        const owner = members.find(m => m.role === 'owner');
+        const ownerId = owner ? owner.userId : uidFor(g.owner_handle || 'owner');
+        if (!users.has(ownerId)) person(ownerId, g.owner_handle);
+        d.groups.push({ id: g.id, name: g.name, description: g.description || '', initials: initials(g.name), color: g.color || '#78D9BD', image: '', ownerId, inviteCode: g.invite_code || '', approvalRequired: !!g.approval_required, suspended: !!g.suspended, createdAt: t(g.created_at), members, log: [], server: true });
+      }
+      if (me && s.wallet) {
+        const a = 'user:' + me.id, rows = (s.wallet.entries || []).map(e => ({ id: 'l' + e.id, txn: 't' + e.id, at: t(e.created_at), type: e.kind, account: a, amount: +e.amount, poolId: e.pool_id || null, ticketId: null, memo: e.memo || '' }));
+        const missing = +s.wallet.balance - rows.reduce((x, r) => x + r.amount, 0);
+        if (missing) rows.push({ id: 'l-earlier', txn: 't-earlier', at: 0, type: 'demo_credit', account: a, amount: missing, poolId: null, ticketId: null, memo: 'Earlier activity' });
+        d.ledger = rows;
+      }
+      d.notifications = (s.notifications || []).map(n => ({ id: 'n' + n.id, serverId: n.id, userId: me ? me.id : '', at: t(n.created_at), title: n.title, body: n.body || '', link: String(n.link || '').replace(/\?id=/, '#'), read: !!n.read_at }));
+      d.users = [...users.values()];
+      d.loadedAt = Date.now();
+      db = d; WP.db = db; save(); return db;
+    },
+
     resetDemo() { try { if (store) store.removeItem(KEY); } catch (e) {} window.name = ''; seed(); }
   };
 
   /* ---------- boot ---------- */
   WP.boot = function () {
-    try { db = JSON.parse(readRaw() || 'null'); } catch (e) { db = null; }
-    if (!db || db.version !== 2) seed();
+    if (liveFlag()) {
+      try { db = JSON.parse(store.getItem(SKEY) || 'null'); } catch (e) { db = null; }
+      if (!db || !db.live) db = emptyDb();
+    } else {
+      try { db = JSON.parse(readRaw() || 'null'); } catch (e) { db = null; }
+      if (!db || db.version !== 2 || db.live) seed();
+    }
     WP.db = db;
   };
   Object.assign(WP, { api, q, now, H, DAY, MIN, acct, balanceOf: balance, initials, save: () => save() });

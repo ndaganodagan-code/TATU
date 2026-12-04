@@ -143,6 +143,19 @@ export function createApi(env) {
     try { return { user: await rpc('api_me', { user_id: await authenticate(req, res) }) }; }
     catch (e) { if (e.status === 401) return { user: null }; throw e; }
   });
+  // Optional login: public data for visitors, more for a logged-in player.
+  const maybeUser = async (req, res) => {
+    const c = parseCookies(req);
+    if (!c[AT] && !c[RT]) return null;
+    try { return await authenticate(req, res); } catch (e) { if (e.status === 401) return null; throw e; }
+  };
+  // Everything the site shows, in one read: fixtures, visible pools, my tickets, groups, wallet, notifications.
+  route('GET', '/api/state', { auth: false }, async ({ req, res }) => rpc('api_state', { user_id: await maybeUser(req, res) }));
+  route('GET', '/api/groups/preview', { auth: false }, async ({ req, res, query }) => {
+    const code = String(query.get('code') || '').trim().toUpperCase();
+    if (!/^[A-Z0-9]{6}$/.test(code)) return { group: null };
+    return rpc('api_group_preview', { code, user_id: await maybeUser(req, res) });
+  });
   route('GET', '/api/auth/me', async ({ uid }) => ({ user: await rpc('api_me', { user_id: uid }) }));
 
   route('POST', '/api/auth/password', async ({ uid, body }) => {

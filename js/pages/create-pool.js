@@ -42,8 +42,9 @@ WP.page('create-pool.html', main => {
   f.querySelector('#none').onclick = () => { st.sel.clear(); WP.redraw(); };
   f.onsubmit = e => {
     e.preventDefault();
-    try { const p = api.createPrivatePool(g.id, { name: f.querySelector('#pn').value, gwId: st.gw, fixtureIds: [...st.sel], entryFee: st.fee }); main._cp = null; location.href = 'pool.html#' + p.id; }
-    catch (x) { f.querySelector('#err').textContent = x.userFacing ? x.message : 'Something went wrong.'; }
+    const btn = e.submitter; if (btn) btn.disabled = true;
+    Promise.resolve().then(() => api.createPrivatePool(g.id, { name: f.querySelector('#pn').value, gwId: st.gw, fixtureIds: [...st.sel], entryFee: st.fee }))
+      .then(p => { main._cp = null; location.href = 'pool.html#' + p.id; }, x => { if (btn) btn.disabled = false; f.querySelector('#err').textContent = x.userFacing ? x.message : 'Something went wrong.'; });
   };
   render();
 });
