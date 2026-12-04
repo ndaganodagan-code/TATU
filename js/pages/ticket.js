@@ -34,7 +34,7 @@ WP.ticketBuilder = function (main, opts = {}) {
     </div>
     <aside class="sticky stack-gap"><section class="card"><h3>Quick tools</h3><div class="row"><button class="btn ghost small" id="dip">Lucky dip for empty rows</button><button class="btn ghost small" id="clear">Clear all</button></div><p class="fine" style="margin-top:10px">1 = home win, X = draw, 2 = away win. Each result counts after 90 minutes plus stoppage time.</p></section>
       <section class="card"><h3>Before you enter</h3>${WP.breakdown(p, q.poolTickets(p).length)}</section></aside></div>${opts.extra || ''}`;
-    const sync = () => { main.querySelector('#prog').textContent = count() + ' of ' + needed.length + ' picked'; main.querySelector('#dockN').textContent = count() + ' / ' + needed.length; };
+    const sync = () => { const pr = main.querySelector('#prog'), dn = main.querySelector('#dockN'); pr.textContent = count() + ' of ' + needed.length + ' picked'; dn.textContent = count() + ' / ' + needed.length; [pr, dn].forEach(el => { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }); };
     const keep = () => { if (!me) try { sessionStorage.setItem('wp-teaser', JSON.stringify(picks)); } catch (e) {} };
     main.querySelectorAll('.punch input').forEach(i => i.addEventListener('change', () => { picks[i.name] = i.value; keep(); sync(); }));
     main.querySelector('#dip').onclick = () => { needed.forEach(f => { if (!picks[f.id]) picks[f.id] = E.PICKS[Math.floor(Math.random() * 3)]; }); keep(); renderPick(); };

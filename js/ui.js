@@ -105,7 +105,7 @@
     let host = document.getElementById('toasts');
     if (!host) { host = document.createElement('div'); host.id = 'toasts'; host.setAttribute('role', 'status'); host.setAttribute('aria-live', 'polite'); document.body.appendChild(host); }
     const t = document.createElement('div'); t.className = 'toast ' + (kind || ''); t.textContent = msg; host.appendChild(t);
-    setTimeout(() => t.remove(), 4200);
+    setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 320); }, 4000);
   };
   // Like WP.try, for actions that may go to the server: always returns a promise (undefined on failure).
   WP.run = (fn, ok) => Promise.resolve().then(fn).then(r => { if (ok) WP.toast(ok, 'ok'); return r; }, e => { WP.toast(e && e.userFacing ? e.message : 'Something went wrong. Please try again.', 'err'); console.error(e); return undefined; });
@@ -158,6 +158,24 @@
   }
 
   /* ---------- page bootstrap ---------- */
+  // Motion helpers: stagger order for entrance animations, and numbers that count up on first view.
+  const calm = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let entered = false;
+  WP.motion = root => {
+    const groups = ['.card, .pcard, .stat, .how > div', '.stub-row', '.tk-row', '.fx'];
+    groups.forEach(sel => root.querySelectorAll(sel).forEach((el, i) => el.style.setProperty('--i', Math.min(i, 14))));
+    if (entered) return;
+    entered = true;
+    document.body.classList.add('enter');
+    setTimeout(() => document.body.classList.remove('enter'), 2200);
+    if (calm()) return;
+    root.querySelectorAll('[data-count]').forEach(el => {
+      const to = +el.dataset.count, fmt = el.dataset.fmt === 'ugx' ? WP.fmt.ugx : WP.fmt.num, t0 = performance.now(), dur = 900;
+      if (!Number.isFinite(to) || to <= 0) return;
+      const step = t => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3); el.textContent = fmt(Math.round(to * e)); if (k < 1) requestAnimationFrame(step); };
+      el.textContent = fmt(0); requestAnimationFrame(step);
+    });
+  };
   WP.page = function (file, render) {
     const run = () => {
       WP.boot();
@@ -165,8 +183,8 @@
       const main = document.getElementById('main');
       const draw = () => { try {
         // Live site: wait for the first load from the server before drawing a page.
-        if (WP.db.live && !WP.db.loadedAt) { main.innerHTML = WP.db.loadError ? '<section class="card center gate"><h2>Can\'t reach TATU</h2><p class="muted">Check your connection and try again.</p><button class="btn primary" onclick="location.reload()">Try again</button></section>' : '<section class="card center gate"><h2>Loading…</h2><p class="muted">Getting the latest pools and matches.</p></section>'; return; }
-        render(main); } catch (e) { console.error(e); main.innerHTML = '<section class="card"><h2>Something went wrong</h2><p>' + esc(e.message) + '</p></section>'; } };
+        if (WP.db.live && !WP.db.loadedAt) { main.innerHTML = WP.db.loadError ? '<section class="card center gate"><h2>Can\'t reach TATU</h2><p class="muted">Check your connection and try again.</p><button class="btn primary" onclick="location.reload()">Try again</button></section>' : '<section class="card center gate loading"><h2>Loading…</h2><p class="muted">Getting the latest pools and matches.</p></section>'; return; }
+        render(main); WP.motion(main); } catch (e) { console.error(e); main.innerHTML = '<section class="card"><h2>Something went wrong</h2><p>' + esc(e.message) + '</p></section>'; } };
       WP.redraw = draw; draw();
       // Real fixtures: load data/fixtures.json written by server/sync.mjs (absent in the demo preview).
       const feed = () => { try { fetch('data/fixtures.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => { if (j && WP.api.mergeFeed(j)) WP.refresh(); }).catch(() => {}); } catch (e) {} };

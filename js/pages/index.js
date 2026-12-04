@@ -35,16 +35,16 @@ WP.page('index.html', main => {
       <p class="lead">Pick Home, Draw or Away for each fixture in the game week. The ticket with the most correct calls takes the prize pot. Ties split it equally. No odds, just your football brain.</p>
       <div class="row"><a class="btn primary" href="${main5 ? 'ticket.html#' + esc(main5.id) : 'pools.html'}">Make your picks ${WP.icon('arrow')}</a><button type="button" class="btn ghost-l" data-how aria-expanded="false" aria-controls="how">How it works</button></div>
       <div class="hero-stats">
-        <div><b>${open.length}</b>open pools</div>
+        <div><b data-count="${open.length}">${open.length}</b>open pools</div>
         <div><b>${main5 ? fmt.countdown(main5.lockAt - now) : '–'}</b>until ${esc(gw.name)} locks</div>
-        <div><b>${fmt.num(entriesWeek)}</b>${db.live ? 'entries' : 'sample entries'} this week</div>
+        <div><b data-count="${entriesWeek}">${fmt.num(entriesWeek)}</b>${db.live ? 'entries' : 'sample entries'} this week</div>
       </div>
     </div>
     <div class="stub" aria-label="Try a quick ticket">
       <div class="stub-head"><b>${esc(gw.name)}</b><small>Tap 1, X or 2</small>${stubFx.some(f => f.sample) ? WP.sampleTag('Sample fixtures') : ''}</div>
       ${stubFx.map(f => `<div class="stub-row"><div class="m">${esc(f.home)} v ${esc(f.away)}<small>${fmt.when(f.kickoff)}</small></div>
         <div class="mini" role="group" aria-label="${esc(f.home)} versus ${esc(f.away)}">${['H', 'D', 'A'].map((k, i) => `<button type="button" data-f="${esc(f.id)}" data-k="${k}" aria-pressed="${teaser[f.id] === k}" aria-label="${k === 'H' ? esc(f.home) + ' win' : k === 'A' ? esc(f.away) + ' win' : 'Draw'}">${['1', 'X', '2'][i]}</button>`).join('')}</div></div>`).join('')}
-      <div class="stub-foot"><span>${main5 ? 'Prize so far, ' + fmt.ugx(main5.entryFee) + ' pool' : 'Prize pools open soon'}<br><b>${b5 ? fmt.ugx(b5.prize) : ''}</b></span>${main5 ? `<a class="btn dark small" href="ticket.html#${esc(main5.id)}">Finish ticket</a>` : ''}</div>
+      <div class="stub-foot"><span>${main5 ? 'Prize so far, ' + fmt.ugx(main5.entryFee) + ' pool' : 'Prize pools open soon'}<br><b ${b5 ? `data-count="${b5.prize}" data-fmt="ugx"` : ''}>${b5 ? fmt.ugx(b5.prize) : ''}</b></span>${main5 ? `<a class="btn dark small" href="ticket.html#${esc(main5.id)}">Finish ticket</a>` : ''}</div>
     </div>
   </div></section>
 

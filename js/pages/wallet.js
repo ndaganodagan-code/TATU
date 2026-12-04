@@ -17,7 +17,7 @@ WP.page('wallet.html', main => {
     <div class="stack-gap">
       <div class="walletcard"><span class="wm">DEMO</span>
         <div class="row between"><span style="font-weight:700;color:var(--gold-2)">Simulated balance</span>${WP.sampleTag('Not real money')}</div>
-        <div class="amt">${fmt.ugx(bal)}</div>
+        <div class="amt" data-count="${bal}" data-fmt="ugx">${fmt.ugx(bal)}</div>
         <p style="color:#C9D3E3;margin:0">Play money only. Simulated balances can't be withdrawn, transferred or exchanged for anything of value.</p>
       </div>
       <div class="stats">
