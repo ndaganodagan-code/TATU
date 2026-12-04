@@ -406,7 +406,7 @@ label:has(input.sr:focus-visible) [data-sw] { outline: 3px solid var(--focus); o
   .mini button:active { transform: scale(.9) }
   .mini button[aria-pressed=true] { animation: pop .3s cubic-bezier(.3, 1.6, .5, 1) }
   @keyframes pop { 0% { transform: scale(.7) } 60% { transform: scale(1.15) } 100% { transform: scale(1) } }
-  .progress.bump, #dockN.bump, #cpN.bump { animation: bump .35s ease }
+  .progress.bump, #dockN.bump, #cpN.bump, #ppN.bump { animation: bump .35s ease }
   @keyframes bump { 40% { transform: scale(1.12); color: var(--lime) } }
 
   /* navigation */
