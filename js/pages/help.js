@@ -49,7 +49,7 @@ WP.page('help.html', main => {
     <details><summary><b>Why do results take time to confirm?</b></summary><p>An administrator checks each result and its source before any payout is calculated.</p></details>
   </article>
   <aside class="sticky stack-gap"><section class="card"><h3>Current defaults</h3><dl class="kv"><dt>Matches per pool</dt><dd>At least ${R.minFixturesPerPool}</dd><dt>Withdrawal fee</dt><dd>${fmt.pct(R.withdrawalFeeBps)} of amount withdrawn</dd><dt>Tickets per pool</dt><dd>${R.maxTicketsPerPool}</dd><dt>Lock</dt><dd>${R.lockLeadMinutes} min before first kick-off</dd><dt>Result basis</dt><dd>90 min + stoppage</dd><dt>Void matches</dt><dd>Excluded from scoring</dd><dt>Minimum age</dt><dd>${R.minAge}</dd><dt>Time zone</dt><dd>${esc(C.tzLabel)} (UTC+3)</dd></dl></section>
-    <section class="card"><h3>Contact</h3><p class="fine">Support: ${esc(C.brand.supportEmail)} (placeholder address for the demo).</p></section></aside></div>`;
+    <section class="card" id="contact"><h3>Contact us</h3><p class="fine">Questions, account help or password resets: email <a href="mailto:${esc(C.brand.supportEmail)}">${esc(C.brand.supportEmail)}</a>. For password resets, write from anywhere but include the phone number you signed up with.</p></section></aside></div>`;
   const calc = () => {
     const v = id => Math.max(0, parseInt(main.querySelector(id).value.replace(/[,\s]/g, ''), 10) || 0);
     const fee = Math.min(v('#cf'), 10000000), n = Math.min(v('#ce'), 100000), w = Math.max(1, Math.min(v('#cw'), n || 1));

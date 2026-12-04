@@ -42,7 +42,7 @@ WP.page('auth.html', main => {
         ${mode === 'signup' ? `<label class="check"><input type="checkbox" id="terms"> <span>I am ${C.rules.minAge} or older, I understand balances are simulated, and I accept the <a href="help.html#rules">rules</a> and <a href="help.html#privacy">privacy notice</a>.</span></label><br>` : ''}
         <p class="form-err" id="err" role="alert"></p>
         <button class="btn primary block" id="go">${mode === 'signup' ? 'Open account' : 'Log in'}</button>
-        ${mode === 'signin' ? '<p class="fine" style="margin-top:10px">Forgot your password? Contact TATU support from your registered number to reset it.</p>' : ''}
+        ${mode === 'signin' ? '<p class="fine" style="margin-top:10px">Forgot your password? Email <a href="mailto:${esc(C.brand.supportEmail)}">${esc(C.brand.supportEmail)}</a> with the phone number you signed up with.</p>' : ''}
       </form>
       ${online ? `<p class="fine" style="margin-top:12px">${WP.icon('shield')} Your account is stored securely on the TATU server. Passwords are never stored in plain text.</p>` : `
       <p class="fine" style="margin-top:12px">${WP.icon('info')} Demo mode: the TATU server is not running, so this account is kept only in this browser.</p>

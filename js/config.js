@@ -12,7 +12,7 @@
       tagline: 'Three calls. One pot.',
       logoMark: 'assets/logo-mark.svg',
       // Colours live as CSS variables in css/app.css (:root block "BRAND").
-      supportEmail: 'support@example.com' // placeholder, replace before launch
+      supportEmail: 'tatubynotoriety@gmail.com' // official TATU contact address
     },
     locale: 'en-UG',
     timeZone: 'Africa/Kampala', // East Africa Time, UTC+3, no daylight saving
