@@ -674,6 +674,12 @@
     // Rebuilds this page's data from GET /api/state. Server ids are kept, so every
     // action can be sent back to the server unchanged. Fixture ids get an "f" prefix.
     applyState(s) {
+      // Rules come from the server's settings, so every page shows what the server enforces.
+      const st = s.settings || {}, num = k => (st[k] === undefined || st[k] === null || isNaN(+st[k])) ? undefined : +st[k];
+      [['min_fixtures', 'minFixturesPerPool'], ['min_fixtures_private', 'minFixturesPrivatePool'], ['lock_lead_minutes', 'lockLeadMinutes'], ['platform_fee_bps', 'platformFeeBps']]
+        .forEach(([k, r]) => { if (num(k) !== undefined) C.rules[r] = num(k); });
+      if (num('top_up_amount') !== undefined) C.demo.topUpAmount = num('top_up_amount');
+      if (Array.isArray(st.entry_levels) && st.entry_levels.length) C.publicEntryLevels = st.entry_levels.map(Number);
       const d = emptyDb(), t = v => (v ? Date.parse(v) : 0) || 0, fid = id => 'f' + id;
       const me = s.me || null, anyone = { notifyResults: true, notifyClosing: true, weeklyLimit: 0, breakUntil: 0 };
       d.serverOffset = t(s.server_time) ? t(s.server_time) - Date.now() : 0;

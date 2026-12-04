@@ -150,7 +150,10 @@ export function createApi(env) {
     try { return await authenticate(req, res); } catch (e) { if (e.status === 401) return null; throw e; }
   };
   // Everything the site shows, in one read: fixtures, visible pools, my tickets, groups, wallet, notifications.
-  route('GET', '/api/state', { auth: false }, async ({ req, res }) => rpc('api_state', { user_id: await maybeUser(req, res) }));
+  route('GET', '/api/state', { auth: false }, async ({ req, res }) => {
+    const [state, settings] = await Promise.all([rpc('api_state', { user_id: await maybeUser(req, res) }), rpc('api_public_settings', {})]);
+    return { ...state, settings };
+  });
   route('GET', '/api/groups/preview', { auth: false }, async ({ req, res, query }) => {
     const code = String(query.get('code') || '').trim().toUpperCase();
     if (!/^[A-Z0-9]{6}$/.test(code)) return { group: null };
@@ -242,6 +245,24 @@ export function createApi(env) {
   route('POST', '/api/admin/pools/:id/settle', async ({ uid, params }) => rpc('api_admin_settle_pool', { admin_id: uid, pool_id: v.uuid(params.id) }));
   route('POST', '/api/admin/pools/:id/reverse', async ({ uid, params, body }) => rpc('api_admin_reverse_settlement', { admin_id: uid, pool_id: v.uuid(params.id), reason: v.optionalText(body.reason, 300, 'reason'), fixture_id: body.fixture_id === undefined ? undefined : v.int(body.fixture_id, 'match') }));
   route('POST', '/api/admin/pools/:id/suspend', async ({ uid, params, body }) => rpc('api_admin_suspend_pool', { admin_id: uid, pool_id: v.uuid(params.id), suspended: body.suspended !== false }));
+  const isoTime = (x, field) => { const t = new Date(typeof x === 'number' ? x : String(x || '')); if (isNaN(t)) throw new v.InputError('Enter a valid ' + field, field); return t.toISOString(); };
+  const idList = (x, field) => { if (!Array.isArray(x) || x.length > 200) throw new v.InputError('Invalid ' + field, field); return x.map(i => v.int(i, field)); };
+  route('POST', '/api/admin/pools', async ({ uid, body }) => rpc('api_admin_create_public_pools', {
+    admin_id: uid, game_week_id: String(body.game_week_id || ''), fixture_ids: idList(body.fixture_ids, 'matches'),
+    levels: idList(body.levels, 'entry levels'), label: v.optionalText(body.label, 60, 'label') || '' }));
+  route('POST', '/api/admin/pools/:id/refund', async ({ uid, params, body }) => rpc('api_admin_refund_pool', { admin_id: uid, pool_id: v.uuid(params.id), reason: v.optionalText(body.reason, 200, 'reason') || '' }));
+  route('POST', '/api/admin/weeks', async ({ uid, body }) => rpc('api_admin_save_game_week', {
+    admin_id: uid, id: body.id ? String(body.id) : undefined, name: v.optionalText(body.name, 40, 'name') || '',
+    starts_at: isoTime(body.starts_at, 'start'), ends_at: isoTime(body.ends_at, 'end') }));
+  route('POST', '/api/admin/fixtures', async ({ uid, body }) => rpc('api_admin_save_fixture', {
+    admin_id: uid, id: body.id === undefined || body.id === null ? undefined : v.int(body.id, 'match'), game_week_id: String(body.game_week_id || ''),
+    home: v.optionalText(body.home, 40, 'home team') || '', away: v.optionalText(body.away, 40, 'away team') || '',
+    venue: v.optionalText(body.venue, 60, 'venue') || '', kickoff_at: isoTime(body.kickoff_at, 'kick-off') }));
+  route('POST', '/api/admin/settings', async ({ uid, body }) => {
+    const values = {};
+    for (const [k, x] of Object.entries(body.values || {})) values[String(k).slice(0, 40)] = v.int(x, k, { min: 0, max: 10_000_000 });
+    return rpc('api_admin_update_settings', { admin_id: uid, values });
+  });
   route('GET', '/api/admin/audit', async ({ uid }) => rpc('api_admin_audit', { admin_id: uid }));
 
   // ----------------------------------------------------------- dispatcher

@@ -115,6 +115,12 @@
       async setFixtureStatus(id, status, note) { return after(call('POST', '/api/admin/fixtures/' + fx(id) + '/status', { status, note })); },
       async settle(id) { return after(call('POST', '/api/admin/pools/' + id + '/settle')); },
       async suspendPool(id, on) { return after(call('POST', '/api/admin/pools/' + id + '/suspend', { suspended: !!on })); },
+      async createPublicPools({ gwId, fixtureIds, levels, subsetLabel }) { return after(call('POST', '/api/admin/pools', { game_week_id: gwId, fixture_ids: fixtureIds.map(fx), levels: levels.map(Number), label: subsetLabel || '' })); },
+      async refundPool(id, reason) { return after(call('POST', '/api/admin/pools/' + id + '/refund', { reason })); },
+      async createGameWeek({ name, startsAt, endsAt }) { return after(call('POST', '/api/admin/weeks', { name, starts_at: startsAt, ends_at: endsAt })); },
+      async updateGameWeek(id, { name, startsAt, endsAt }) { return after(call('POST', '/api/admin/weeks', { id, name, starts_at: startsAt, ends_at: endsAt })); },
+      async saveFixture({ id, gwId, home, away, venue, kickoff }) { return after(call('POST', '/api/admin/fixtures', { id: id ? fx(id) : undefined, game_week_id: gwId, home, away, venue, kickoff_at: kickoff })); },
+      async updateSettings(values) { return after(call('POST', '/api/admin/settings', { values })); },
       async setUserStatus(userId, status) { if (!/^[0-9a-f-]{36}$/i.test(userId)) fail('Player not found.'); return after(call('POST', '/api/admin/users/' + userId + '/status', { status })); }
     });
   }

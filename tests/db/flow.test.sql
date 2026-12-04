@@ -92,6 +92,43 @@ SELECT pg_temp.expect_fail(format($q$ SELECT public.api_create_private_pool(json
 SELECT pg_temp.expect_fail(format($q$ SELECT public.api_create_private_pool(jsonb_build_object('user_id', '00000000-0000-0000-0000-000000000002', 'group_id', %L, 'game_week_id', 'w20990101', 'entry_fee', 3000)) $q$, :'g'::JSONB ->> 'id'), 'owner');
 SELECT pg_temp.expect_fail(format($q$ SELECT public.api_pool(jsonb_build_object('user_id', '00000000-0000-0000-0000-000000000003', 'pool_id', %L)) $q$, gen_random_uuid()), 'not found');
 
+-- admin tools: game week, hand-added matches, hand-made public pools, refund, settings
+\set A '00000000-0000-0000-0000-000000000004'
+SELECT pg_temp.expect_fail($q$ SELECT public.api_admin_save_game_week(jsonb_build_object('admin_id', '00000000-0000-0000-0000-000000000001', 'name', 'Nope', 'starts_at', now(), 'ends_at', now() + interval '1 day')) $q$, 'Admins only');
+SELECT public.api_admin_save_game_week(jsonb_build_object('admin_id', :'A', 'name', 'Cup week', 'starts_at', now() + interval '20 days', 'ends_at', now() + interval '27 days')) AS gw \gset
+SELECT pg_temp.expect_fail(format($q$ SELECT public.api_admin_save_game_week(jsonb_build_object('admin_id', %L, 'name', 'Twice', 'starts_at', now() + interval '20 days', 'ends_at', now() + interval '22 days')) $q$, :'A'), 'already exists');
+SELECT public.api_admin_save_fixture(jsonb_build_object('admin_id', :'A', 'game_week_id', :'gw'::JSONB ->> 'id', 'home', 'Cup Home ' || i, 'away', 'Cup Away ' || i,
+  'kickoff_at', now() + interval '21 days' + i * interval '1 hour')) FROM generate_series(1, 21) i;
+SELECT pg_temp.expect_fail(format($q$ SELECT public.api_admin_save_fixture(jsonb_build_object('admin_id', %L, 'game_week_id', %L, 'home', 'A team', 'away', 'B team', 'kickoff_at', now() + interval '40 days')) $q$, :'A', :'gw'::JSONB ->> 'id'), 'must fall inside');
+SELECT pg_temp.expect_fail(format($q$ SELECT public.api_admin_save_fixture(jsonb_build_object('admin_id', %L, 'game_week_id', %L, 'home', 'Same', 'away', 'same', 'kickoff_at', now() + interval '21 days')) $q$, :'A', :'gw'::JSONB ->> 'id'), 'cannot play itself');
+SELECT id AS cupfx FROM public.fixtures WHERE home_team = 'Cup Home 1' \gset
+SELECT public.api_admin_save_fixture(jsonb_build_object('admin_id', :'A', 'id', :'cupfx', 'game_week_id', :'gw'::JSONB ->> 'id', 'home', 'Cup Home One', 'away', 'Cup Away 1', 'kickoff_at', now() + interval '21 days'));
+SELECT pg_temp.eq((SELECT home_team FROM public.fixtures WHERE id = :'cupfx'), 'Cup Home One', 'fixture edited');
+SELECT jsonb_agg(id ORDER BY kickoff_at) AS cup19 FROM (SELECT id, kickoff_at FROM public.fixtures WHERE game_week_id = :'gw'::JSONB ->> 'id' ORDER BY kickoff_at LIMIT 19) x \gset
+SELECT jsonb_agg(id ORDER BY kickoff_at) AS cup20 FROM (SELECT id, kickoff_at FROM public.fixtures WHERE game_week_id = :'gw'::JSONB ->> 'id' ORDER BY kickoff_at LIMIT 20) x \gset
+SELECT pg_temp.expect_fail(format($q$ SELECT public.api_admin_create_public_pools(jsonb_build_object('admin_id', %L, 'game_week_id', %L, 'fixture_ids', %L::JSONB, 'levels', '[1000]'::JSONB)) $q$, :'A', :'gw'::JSONB ->> 'id', :'cup19'), 'at least 20');
+SELECT pg_temp.expect_fail(format($q$ SELECT public.api_admin_create_public_pools(jsonb_build_object('admin_id', %L, 'game_week_id', %L, 'fixture_ids', %L::JSONB, 'levels', '[1234]'::JSONB)) $q$, :'A', :'gw'::JSONB ->> 'id', :'cup20'), 'published list');
+SELECT public.api_admin_create_public_pools(jsonb_build_object('admin_id', :'A', 'game_week_id', :'gw'::JSONB ->> 'id', 'fixture_ids', :'cup20'::JSONB, 'levels', '[1000, 2000]'::JSONB)) AS made \gset
+SELECT pg_temp.eq(jsonb_array_length(:'made'::JSONB -> 'pools'), 2, 'two hand-made pools');
+SELECT :'made'::JSONB -> 'pools' ->> 0 AS cup \gset
+SELECT pg_temp.eq((SELECT name FROM public.pools WHERE id = :'cup'), 'Cup week · 20 of 21 matches · UGX 1,000', 'subset pool name');
+SELECT pg_temp.eq((SELECT count(*) FROM public.pool_fixtures WHERE pool_id = :'cup')::INT, 20, 'pool matches');
+SELECT jsonb_object_agg(fixture_id, 'D') AS cuppicks FROM public.pool_fixtures WHERE pool_id = :'cup' \gset
+SELECT (public.api_me('{"user_id":"00000000-0000-0000-0000-000000000002"}') ->> 'balance')::BIGINT AS bal3 \gset
+SELECT public.api_enter_pool(jsonb_build_object('user_id', '00000000-0000-0000-0000-000000000002', 'pool_id', :'cup', 'picks', :'cuppicks'::JSONB));
+SELECT pg_temp.expect_fail(format($q$ SELECT public.api_admin_refund_pool(jsonb_build_object('admin_id', %L, 'pool_id', %L, 'reason', 'Cup cancelled')) $q$, :'A', :'cup'), 'Suspend the pool');
+SELECT public.api_admin_suspend_pool(jsonb_build_object('admin_id', :'A', 'pool_id', :'cup', 'suspended', true));
+SELECT public.api_admin_refund_pool(jsonb_build_object('admin_id', :'A', 'pool_id', :'cup', 'reason', 'Cup cancelled'));
+SELECT pg_temp.eq((public.api_me('{"user_id":"00000000-0000-0000-0000-000000000002"}') ->> 'balance')::BIGINT, :'bal3'::BIGINT, 'entry refunded');
+SELECT pg_temp.eq(public.pool_state(:'cup'), 'refunded', 'refunded state');
+SELECT pg_temp.expect_fail(format($q$ SELECT public.api_admin_refund_pool(jsonb_build_object('admin_id', %L, 'pool_id', %L, 'reason', 'Again please')) $q$, :'A', :'cup'), 'already settled');
+SELECT pg_temp.eq((SELECT sum(amount_ugx) FROM public.ledger_entries)::BIGINT, 0::BIGINT, 'ledger still sums to zero');
+SELECT public.api_admin_update_settings(jsonb_build_object('admin_id', :'A', 'values', '{"min_fixtures": 15, "platform_fee_bps": 500}'::JSONB)) AS st \gset
+SELECT pg_temp.eq((:'st'::JSONB ->> 'min_fixtures')::INT, 15, 'setting saved');
+SELECT pg_temp.expect_fail(format($q$ SELECT public.api_admin_update_settings(jsonb_build_object('admin_id', %L, 'values', '{"real_money_enabled": 1}'::JSONB)) $q$, :'A'), 'cannot be changed');
+SELECT pg_temp.expect_fail(format($q$ SELECT public.api_admin_update_settings(jsonb_build_object('admin_id', %L, 'values', '{"lock_lead_minutes": 500}'::JSONB)) $q$, :'A'), 'between 0 and 120');
+SELECT public.api_admin_update_settings(jsonb_build_object('admin_id', :'A', 'values', '{"min_fixtures": 20, "platform_fee_bps": 0}'::JSONB));
+
 -- read endpoints run
 SELECT jsonb_array_length(public.api_pools('{"user_id":"00000000-0000-0000-0000-000000000001"}')) AS pools,
        jsonb_array_length(public.api_my_tickets('{"user_id":"00000000-0000-0000-0000-000000000001"}')) AS tickets,
@@ -101,6 +138,7 @@ SELECT jsonb_array_length(public.api_pools('{"user_id":"00000000-0000-0000-0000-
 -- browsers cannot call functions or write
 SET ROLE authenticated;
 SELECT pg_temp.eq(has_function_privilege('public.api_enter_pool(jsonb)', 'execute'), false, 'browser cannot execute api');
+SELECT pg_temp.eq(has_function_privilege('public.api_admin_refund_pool(jsonb)', 'execute'), false, 'browser cannot run admin tools');
 RESET ROLE;
 SELECT pg_temp.eq(has_table_privilege('authenticated', 'public.ledger_entries', 'insert'), false, 'browser cannot insert ledger');
 SELECT 'ALL DB TESTS PASSED' AS result;
