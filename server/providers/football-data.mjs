@@ -32,14 +32,17 @@ function normalise(m, leagues) {
 }
 
 // The API allows at most 10 days per request, so long ranges are split into chunks.
-// dateTo is exclusive (a match on dateTo is not returned), so each request asks up to the
-// day after its chunk. Chunks are 9 days, so no request spans more than 10.
+// Days at a request's edges went missing in production (every 5 Dec 2026 match was
+// absent although it was dateTo of one request and dateFrom of the next), so each
+// request reaches one day past both ends of its chunk: every day sits strictly inside
+// a request, whichever way the API treats dateFrom and dateTo. Chunks are 7 days, so a
+// request spans 9. Matches are de-duplicated by id.
 export async function fetchFixtures({ key, from, to, leagues }) {
   const DAY = 86400e3, out = new Map();
   const d = t => new Date(t).toISOString().slice(0, 10);
-  for (let start = Date.parse(from); start <= Date.parse(to); start += 9 * DAY) {
-    const end = Math.min(start + 8 * DAY, Date.parse(to));
-    const r = await fetch(`${BASE}/matches?competitions=${Object.keys(leagues).join(',')}&dateFrom=${d(start)}&dateTo=${d(end + DAY)}`, { headers: { 'X-Auth-Token': key } });
+  for (let start = Date.parse(from); start <= Date.parse(to); start += 7 * DAY) {
+    const end = Math.min(start + 6 * DAY, Date.parse(to));
+    const r = await fetch(`${BASE}/matches?competitions=${Object.keys(leagues).join(',')}&dateFrom=${d(start - DAY)}&dateTo=${d(end + DAY)}`, { headers: { 'X-Auth-Token': key } });
     if (!r.ok) throw new Error('football-data.org HTTP ' + r.status + ' ' + (await r.text()).slice(0, 200));
     for (const m of (await r.json()).matches || []) out.set(m.id, normalise(m, leagues));
   }
