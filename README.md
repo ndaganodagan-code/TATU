@@ -85,6 +85,7 @@ All in `js/config.js`. Items marked `[DECISION]` there need a business or regula
 | `rules.requireResultConfirmation` | `true` |
 | `rules.minAge` | `18` |
 | `publicEntryLevels` | UGX 1,000 / 2,000 / 5,000 / 10,000 / 20,000 / 50,000, each its own pool |
+| `publicPoolMatchCaps` | `{ 20000: 10, 50000: 5 }`: UGX 20,000 public pools use only the first 10 matches of the week, UGX 50,000 only the first 5 (database setting `public_match_caps`) |
 | `privatePoolFee` | UGX 500 – 200,000 in steps of 500 |
 | `realMoneyEnabled` | `false` |
 
