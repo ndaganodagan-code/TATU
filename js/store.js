@@ -37,6 +37,8 @@
   let db;
   const now = () => Date.now() + (db ? (db.live ? db.serverOffset || 0 : db.clockOffset) : 0);
   const uid = p => p + '_' + Math.random().toString(36).slice(2, 8) + (db ? (db.seq++).toString(36) : '');
+  // Public pools at some entry levels use only their first N matches (config: publicPoolMatchCaps).
+  const capFixtures = (fx, fee) => { const n = +((C.publicPoolMatchCaps || {})[fee]) || 0; const s = [...fx].sort((a, b) => a.kickoff - b.kickoff); return n > 0 ? s.slice(0, n) : s; };
   function fail(msg) { const e = new Error(msg); e.userFacing = true; throw e; }
   // Live mode (site connected to the TATU server): the page keeps a copy of the server's data
   // under its own key, so sample data never mixes with real accounts, pools or groups.
@@ -254,8 +256,9 @@
     const counts = { prev: [42, 30, 15, 10, 6, 4], cur: [36, 25, 14, 8, 5, 3], next: [18, 12, 7, 4, 2, 1] };
     function publicSet(gw, fx, cnt, key) {
       return levels.map((fee, i) => {
-        const pool = mkPool({ id: 'pool-' + gw.number + '-' + fee, gw, fixtures: fx, fee, name: gw.name + ' · UGX ' + fee.toLocaleString('en-UG') });
-        shuffle(players).slice(0, cnt[i]).forEach((u, k) => enter(pool, u, key === 'prev' ? forceScore(randPicks(fx), fx, 8 + Math.floor(rnd() * 6)) : randPicks(fx), pool.lockAt - (k + 2) * 3 * H));
+        const pfx = capFixtures(fx, fee);
+        const pool = mkPool({ id: 'pool-' + gw.number + '-' + fee, gw, fixtures: pfx, fee, name: gw.name + ' · UGX ' + fee.toLocaleString('en-UG') });
+        shuffle(players).slice(0, cnt[i]).forEach((u, k) => enter(pool, u, key === 'prev' ? forceScore(randPicks(pfx), pfx, Math.min(pfx.length, 8 + Math.floor(rnd() * 6))) : randPicks(pfx), pool.lockAt - (k + 2) * 3 * H));
         return pool;
       });
     }
@@ -583,7 +586,8 @@
         levels = levels.map(Number).filter(l => C.publicEntryLevels.includes(l));
         if (!levels.length) fail('Choose at least one entry level.');
         const made = levels.map(fee => {
-          const p = { id: uid('pool'), type: 'public', groupId: null, gwId: gw.id, name: gw.name + (label ? ' · Special' : '') + ' · UGX ' + fee.toLocaleString('en-UG'), entryFee: fee, fixtureIds: fx.map(f => f.id), subsetLabel: label, lockAt, rules: { ...C.rules }, suspended: false, settlement: null, createdBy: a.id, createdAt: now(), published: true };
+          const pfx = capFixtures(fx, fee);
+          const p = { id: uid('pool'), type: 'public', groupId: null, gwId: gw.id, name: gw.name + (label ? ' · Special' : '') + ' · UGX ' + fee.toLocaleString('en-UG'), entryFee: fee, fixtureIds: pfx.map(f => f.id), subsetLabel: label, lockAt: E.lockTime(pfx, C.rules.lockLeadMinutes), rules: { ...C.rules }, suspended: false, settlement: null, createdBy: a.id, createdAt: now(), published: true };
           db.pools.push(p); return p;
         });
         audit(a.id, 'pool.create', made.map(p => p.id).join(','), { levels, fixtures: fx.length, subsetLabel: label, rules: C.rules }); save(); return made;
@@ -667,8 +671,8 @@
         if (db.pools.some(p => p.gwId === gid && p.type === 'public')) continue;
         const fx = q.gwFixtures(gid).filter(f => f.published && !f.suspended && f.status === 'scheduled' && f.kickoff - C.rules.lockLeadMinutes * MIN > now());
         if (fx.length < C.rules.minFixturesPerPool) continue;
-        const g = q.gw(gid), lockAt = E.lockTime(fx, C.rules.lockLeadMinutes);
-        C.publicEntryLevels.forEach(fee => db.pools.push({ id: 'pool-' + gid + '-' + fee, type: 'public', groupId: null, gwId: gid, name: g.name + ' · UGX ' + fee.toLocaleString('en-UG'), entryFee: fee, fixtureIds: fx.map(f => f.id), subsetLabel: '', lockAt, rules: { ...C.rules }, suspended: false, settlement: null, createdBy: 'provider', createdAt: now(), published: true }));
+        const g = q.gw(gid);
+        C.publicEntryLevels.forEach(fee => { const pfx = capFixtures(fx, fee); db.pools.push({ id: 'pool-' + gid + '-' + fee, type: 'public', groupId: null, gwId: gid, name: g.name + ' · UGX ' + fee.toLocaleString('en-UG'), entryFee: fee, fixtureIds: pfx.map(f => f.id), subsetLabel: '', lockAt: E.lockTime(pfx, C.rules.lockLeadMinutes), rules: { ...C.rules }, suspended: false, settlement: null, createdBy: 'provider', createdAt: now(), published: true }); });
         audit('provider', 'pool.create.auto', gid, { levels: C.publicEntryLevels, fixtures: fx.length });
       }
       db.feed = { provider: ok(feed.provider), generatedAt: +feed.generatedAt, note: ok(feed.note), fixtures: feed.fixtures.length };
@@ -694,6 +698,7 @@
         .forEach(([k, r]) => { if (num(k) !== undefined) C.rules[r] = num(k); });
       if (num('top_up_amount') !== undefined) C.demo.topUpAmount = num('top_up_amount');
       if (Array.isArray(st.entry_levels) && st.entry_levels.length) C.publicEntryLevels = st.entry_levels.map(Number);
+      if (st.public_match_caps && typeof st.public_match_caps === 'object') C.publicPoolMatchCaps = st.public_match_caps;
       const d = emptyDb(), t = v => (v ? Date.parse(v) : 0) || 0, fid = id => 'f' + id;
       const me = s.me || null, anyone = { notifyResults: true, notifyClosing: true, weeklyLimit: 0, breakUntil: 0 };
       d.serverOffset = t(s.server_time) ? t(s.server_time) - Date.now() : 0;
