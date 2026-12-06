@@ -18,6 +18,8 @@ function normalise(m, leagues) {
   return {
     providerRef: 'fd:' + m.id,
     league: leagues[m.competition.code] || m.competition.name,
+    // The competition's own round (Premier League matchweek, La Liga jornada...). Null for knockout ties.
+    matchday: Number.isInteger(m.matchday) ? m.matchday : null,
     home: m.homeTeam.name || m.homeTeam.shortName,
     away: m.awayTeam.name || m.awayTeam.shortName,
     venue: m.venue || '',

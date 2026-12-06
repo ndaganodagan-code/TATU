@@ -18,7 +18,8 @@ WP.page('index.html', main => {
   const shown = db.fixtures.filter(f => f.published !== false);
   const realFx = shown.some(f => f.providerRef);
   const pool = realFx ? shown.filter(f => f.providerRef) : shown;
-  const results = pool.filter(f => f.status === 'final' && f.result).sort((a, b) => b.kickoff - a.kickoff);
+  // Only finished games from each league's current match week, not older history.
+  const results = E.currentWeekResults(pool, now);
   const upcoming = pool.filter(f => f.status === 'scheduled' && f.kickoff > now).sort((a, b) => a.kickoff - b.kickoff);
   const matchList = (id, title, list, first, empty) => `
     <div class="card"><div class="row between"><h2 style="margin:0">${title}</h2>${!realFx ? WP.sampleTag() : ''}</div>
@@ -71,7 +72,7 @@ WP.page('index.html', main => {
   <section class="wrap">
     <div class="split">
       <div class="stack-gap">
-        ${matchList('results', 'Latest results', results, 5, 'No results yet.')}
+        ${matchList('results', 'This match week\'s results', results, 5, 'No finished games in this match week yet.')}
         ${matchList('upcoming', 'Coming up', upcoming, 10, 'No upcoming matches yet.')}
         <p class="fine">Times in East Africa Time (${esc(C.tzLabel)}). ${realFx ? 'Fixtures and scores from ' + esc((WP.db.feed || {}).provider || 'the data provider') + '. Results count after 90 minutes plus stoppage time.' : 'Sample clubs, not real teams.'}</p>
       </div>
