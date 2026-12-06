@@ -104,7 +104,7 @@ test('enter a pool from a synced feed, one ticket only, then log out', async () 
   const a = client();
   await a('POST', '/api/auth/login', { phone: '0772123456', password: 'ballers2026' });
   const pools = (await a('GET', '/api/pools?week=w20991201')).body;
-  assert.equal(pools.length, 6);
+  assert.equal(pools.length, 4); // UGX 20,000 and 50,000 pools are made by the admin
   const pool = (await a('GET', '/api/pools/' + pools[0].id)).body;
   assert.equal(pool.matches.length, 20);
   const picks = Object.fromEntries(pool.matches.map(m => [m.id, 'D']));

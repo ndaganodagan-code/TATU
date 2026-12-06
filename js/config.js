@@ -50,8 +50,8 @@
     },
 
     publicEntryLevels: [1000, 2000, 5000, 10000, 20000, 50000],
-    // Public pools at these entry levels use only this many matches (the earliest
-    // kick-offs of the week). Levels not listed use every match in the week.
+    // Public pools at these entry levels take at most this many matches, chosen by
+    // the admin (the feed doesn't create them). Levels not listed use every match.
     publicPoolMatchCaps: { 20000: 10, 50000: 5 },
     privatePoolFee: { min: 500, max: 200000, step: 500 },
 
