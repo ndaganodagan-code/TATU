@@ -647,6 +647,7 @@
         if (!g) { g = { id, number: num(w.id), name: String(w.name).slice(0, 40), startsAt: +w.startsAt, endsAt: +w.endsAt, published: true, createdAt: now(), provider: feed.provider }; db.gameWeeks.push(g); audit('provider', 'gameweek.import', id, { provider: feed.provider }); }
       }
       const ok = v => typeof v === 'string' ? v.slice(0, 80) : '';
+      const md = v => Number.isInteger(v) && v > 0 ? v : null;
       const ST = ['scheduled', 'live', 'final', 'postponed', 'abandoned', 'cancelled'];
       let added = 0, updated = 0;
       for (const x of feed.fixtures) {
@@ -655,10 +656,11 @@
         const pools = f ? db.pools.filter(p => p.fixtureIds.includes(f.id)) : [];
         const lockedOrSettled = pools.some(p => p.settlement || !E.canEnter(q.status(p)));
         if (!f) {
-          f = { id: uid('fx'), providerRef: ok(x.providerRef), gwId: 'pv-' + x.gwId, league: ok(x.league), home: ok(x.home), away: ok(x.away), venue: ok(x.venue), kickoff: +x.kickoff, status: 'scheduled', published: true, suspended: false, result: null, source: feed.provider };
+          f = { id: uid('fx'), providerRef: ok(x.providerRef), gwId: 'pv-' + x.gwId, league: ok(x.league), matchday: md(x.matchday), home: ok(x.home), away: ok(x.away), venue: ok(x.venue), kickoff: +x.kickoff, status: 'scheduled', published: true, suspended: false, result: null, source: feed.provider };
           db.fixtures.push(f); added++;
         } else if (!lockedOrSettled) { f.kickoff = +x.kickoff; f.venue = ok(x.venue); pools.forEach(p => { p.lockAt = E.lockTime(q.poolFixtures(p), p.rules.lockLeadMinutes); }); }
         if (pools.some(p => p.settlement)) { if (x.result90 && f.result && (x.result90.home !== f.result.home || x.result90.away !== f.result.away)) f.providerMismatch = x.result90; continue; }
+        if (md(x.matchday)) f.matchday = md(x.matchday);
         const before = f.status;
         f.status = x.status; f.statusNote = ok(x.statusNote);
         f.live = x.live && Number.isInteger(x.live.home) ? { home: x.live.home, away: x.live.away, minute: Number.isInteger(x.live.minute) ? x.live.minute : null } : null;
@@ -722,7 +724,7 @@
       d.fixtures = (s.fixtures || []).map(f => {
         if (f.provider && f.provider !== 'manual') providers.add(f.provider);
         const r = f.result;
-        return { id: fid(f.id), serverId: f.id, providerRef: f.ref || '', gwId: f.week, league: f.league || '', home: f.home, away: f.away, venue: f.venue || '', kickoff: t(f.kickoff_at), status: f.status, statusNote: f.note || '', published: true, suspended: false,
+        return { id: fid(f.id), serverId: f.id, providerRef: f.ref || '', gwId: f.week, league: f.league || '', matchday: Number.isInteger(f.matchday) ? f.matchday : null, home: f.home, away: f.away, venue: f.venue || '', kickoff: t(f.kickoff_at), status: f.status, statusNote: f.note || '', published: true, suspended: false,
           live: f.live && f.live.home != null ? { home: f.live.home, away: f.live.away, minute: f.live.minute } : null,
           result: r ? { home: r.home, away: r.away, source: r.source || f.provider, enteredBy: 'provider', enteredAt: 0, confirmedBy: r.confirmed_at ? 'admin' : null, confirmedAt: t(r.confirmed_at) || null } : null,
           source: f.provider };

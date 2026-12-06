@@ -25,6 +25,12 @@ async function get(path, key) {
   return j.response || [];
 }
 
+// "Regular Season - 15" or "League Stage - 5" -> 15 / 5. Knockout rounds ("Round of 16", "Final") -> null.
+export function roundNumber(round) {
+  const r = /\s-\s(\d+)$/.exec(String(round || ''));
+  return r ? +r[1] : null;
+}
+
 function normalise(m, leagues) {
   const s = m.fixture.status.short, status = STATUS[s] || 'scheduled';
   const ft = m.score && m.score.fulltime; // score at the end of 90 minutes + stoppage
@@ -32,6 +38,7 @@ function normalise(m, leagues) {
   return {
     providerRef: 'apif:' + m.fixture.id,
     league: leagues[m.league.id] || m.league.name,
+    matchday: roundNumber(m.league.round),
     home: m.teams.home.name,
     away: m.teams.away.name,
     venue: m.fixture.venue && m.fixture.venue.name ? m.fixture.venue.name + (m.fixture.venue.city ? ', ' + m.fixture.venue.city : '') : '',

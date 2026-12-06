@@ -79,3 +79,18 @@ test('withdrawal fee is 10% of the amount withdrawn, rounded up to whole UGX', (
 test('pools need at least 20 matches by default', () => {
   assert.equal(C.rules.minFixturesPerPool, 20);
 });
+
+test('home results: only finished games from each league\'s current match week', () => {
+  const now = 100000, f = (id, league, matchday, kickoff, status = 'final', gwId = 'w1') => ({ id, league, matchday, kickoff, status, gwId, result: status === 'final' ? { home: 1, away: 0 } : null });
+  const list = [
+    f('pl14a', 'Premier League', 14, 1000), f('pl14b', 'Premier League', 14, 2000),
+    f('pl15a', 'Premier League', 15, 90000), f('pl15b', 'Premier League', 15, 91000), f('pl15c', 'Premier League', 15, 99000, 'live'),
+    f('pl15d', 'Premier League', 15, 200000, 'scheduled'),
+    f('pl9', 'Premier League', 9, 95000),               // catch-up game from an old round
+    f('pl20', 'Premier League', 20, 96000), f('pl20b', 'Premier League', 20, 300000, 'scheduled'), // brought forward
+    f('sa13', 'Serie A', 13, 50000), f('sa13b', 'Serie A', 13, 60000), f('sa14', 'Serie A', 14, 150000, 'scheduled'),
+    f('cl1', 'UEFA Champions League', null, 40000, 'final', 'w0'), f('cl2', 'UEFA Champions League', null, 80000, 'final', 'w1'),
+    f('pd16', 'La Liga', 16, 98000, 'postponed')
+  ];
+  assert.deepEqual(E.currentWeekResults(list, now).map(x => x.id), ['pl15b', 'pl15a', 'cl2', 'sa13b', 'sa13']);
+});

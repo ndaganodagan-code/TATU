@@ -179,6 +179,17 @@ SELECT jsonb_array_length(public.api_pools('{"user_id":"00000000-0000-0000-0000-
        jsonb_array_length(public.api_pool(jsonb_build_object('user_id', '00000000-0000-0000-0000-000000000001', 'pool_id', :'pool')) -> 'leaderboard') AS board,
        public.api_admin_overview('{"admin_id":"00000000-0000-0000-0000-000000000004"}') ->> 'platform_balance' AS platform;
 
+-- matchday: stored from the feed, kept when a later feed omits it, returned by api_state
+SELECT public.api_sync_fixtures(jsonb_build_object('provider', 'test', 'fixtures', jsonb_build_array(
+  jsonb_build_object('providerRef', 'md:1', 'gwId', 'w20990101', 'home', 'MD Home', 'away', 'MD Away', 'kickoff', 4070908800000, 'status', 'scheduled', 'matchday', 15),
+  jsonb_build_object('providerRef', 'md:2', 'gwId', 'w20990101', 'home', 'KO Home', 'away', 'KO Away', 'kickoff', 4070908800000, 'status', 'scheduled', 'matchday', 'Final'))));
+SELECT pg_temp.eq((SELECT matchday FROM public.fixtures WHERE provider_ref = 'md:1')::INT, 15, 'matchday stored');
+SELECT pg_temp.eq((SELECT matchday FROM public.fixtures WHERE provider_ref = 'md:2')::INT, NULL, 'non-numeric matchday ignored');
+SELECT public.api_sync_fixtures(jsonb_build_object('provider', 'test', 'fixtures', jsonb_build_array(
+  jsonb_build_object('providerRef', 'md:1', 'gwId', 'w20990101', 'home', 'MD Home', 'away', 'MD Away', 'kickoff', 4070908800000, 'status', 'scheduled'))));
+SELECT pg_temp.eq((SELECT matchday FROM public.fixtures WHERE provider_ref = 'md:1')::INT, 15, 'matchday kept when feed omits it');
+SELECT pg_temp.eq((SELECT (x ->> 'matchday')::INT FROM jsonb_array_elements(public.api_state('{}') -> 'fixtures') x WHERE x ->> 'ref' = 'md:1'), 15, 'api_state returns matchday');
+
 -- browsers cannot call functions or write
 SET ROLE authenticated;
 SELECT pg_temp.eq(has_function_privilege('public.api_enter_pool(jsonb)', 'execute'), false, 'browser cannot execute api');

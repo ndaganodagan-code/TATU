@@ -134,7 +134,38 @@
     return { amount, fee, net: amount - fee, feeBps };
   }
 
-  const ENGINE = { withdrawalBreakdown, PICKS, PICK_LABEL, VOID_STATUSES, isVoid, outcomeOf, potBreakdown, splitPrize, scoreTicket, rankTickets, lockTime, poolStatus, canEnter, validatePicks, settlePool };
+
+  /* Results for the current match week only: for each league, the finished games of its
+     current round (Premier League matchweek, La Liga jornada...). The current round is the
+     latest round in which at least two games have kicked off, so one game brought forward
+     from a later round doesn't move the week on, and catch-up games from older rounds are
+     left out. Fixtures without a round number (knockout ties, older feeds) fall back to the
+     TATU game week of that league's latest game. Newest first. */
+  function currentWeekResults(fixtures, now) {
+    const byLeague = new Map();
+    for (const f of fixtures) { const k = f.league || ''; if (!byLeague.has(k)) byLeague.set(k, []); byLeague.get(k).push(f); }
+    const out = [];
+    for (const list of byLeague.values()) {
+      const started = list.filter(f => f.kickoff <= now && !isVoid(f));
+      if (!started.length) continue;
+      const rounds = new Map();
+      for (const f of started) if (f.matchday) rounds.set(f.matchday, (rounds.get(f.matchday) || 0) + 1);
+      let keep;
+      if (rounds.size) {
+        const total = md => list.filter(f => f.matchday === md && !isVoid(f)).length;
+        const nums = [...rounds.keys()].sort((a, b) => b - a);
+        const cur = nums.find(md => rounds.get(md) >= Math.min(2, total(md))) || nums[0];
+        keep = f => f.matchday === cur;
+      } else {
+        const latest = started.reduce((a, f) => (f.kickoff > a.kickoff ? f : a));
+        keep = f => f.gwId === latest.gwId;
+      }
+      for (const f of list) if (keep(f) && f.status === 'final' && f.result) out.push(f);
+    }
+    return out.sort((a, b) => b.kickoff - a.kickoff);
+  }
+
+  const ENGINE = { currentWeekResults, withdrawalBreakdown, PICKS, PICK_LABEL, VOID_STATUSES, isVoid, outcomeOf, potBreakdown, splitPrize, scoreTicket, rankTickets, lockTime, poolStatus, canEnter, validatePicks, settlePool };
   if (typeof module !== 'undefined' && module.exports) module.exports = ENGINE;
   else root.WPEngine = ENGINE;
 })(typeof window !== 'undefined' ? window : globalThis);
