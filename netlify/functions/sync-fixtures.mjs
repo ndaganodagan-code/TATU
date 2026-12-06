@@ -6,7 +6,8 @@ import { fetchFeed } from '../../server/sync.mjs';
 export default async () => {
   const e = env();
   const api = getApi();
-  if (!api || !e.FOOTBALL_PROVIDER || !e.FOOTBALL_API_KEY) { console.log('sync skipped: settings missing'); return; }
+  const missing = ['SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY', 'FOOTBALL_PROVIDER', 'FOOTBALL_API_KEY'].filter(k => !e[k]);
+  if (!api || missing.length) { console.error('sync skipped: missing settings:', missing.join(', ')); return; }
   const feed = await fetchFeed(e);
   const r = await api.syncFeed(feed);
   console.log('sync:', feed.fixtures.length, 'fixtures,', r.fixtures_created, 'new,', r.pools_created, 'pools created');

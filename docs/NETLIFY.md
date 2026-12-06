@@ -19,6 +19,6 @@ Netlify serves the pages and runs three small functions:
 | `FOOTBALL_PROVIDER` | `football-data` | no |
 | `FOOTBALL_API_KEY` | your football-data.org token | **yes** |
 
-Scope them to **Functions**, then redeploy. Secrets go only in Netlify's settings, never in the code.
+Scope them to **Functions**, then redeploy. (The code also accepts the misspelled `FOOTBAL_API_KEY`, which is how the live key was first saved.) If fixtures stop updating, check the `sync-fixtures` function log: a skipped run names the missing settings. Secrets go only in Netlify's settings, never in the code.
 
 The local server (`node server/serve.mjs` or `Start-TATU.bat`) still works the same way.

@@ -10,6 +10,11 @@ const KEYS = ['SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_ANON_KEY', 
 export function env() {
   const out = {};
   for (const k of KEYS) { const v = (globalThis.Netlify ? Netlify.env.get(k) : undefined) ?? process.env[k]; if (v !== undefined && v !== '') out[k] = v; }
+  // The live site's key was saved as FOOTBAL_API_KEY (one L); accept that spelling too.
+  if (!out.FOOTBALL_API_KEY) {
+    const v = (globalThis.Netlify ? Netlify.env.get('FOOTBAL_API_KEY') : undefined) ?? process.env.FOOTBAL_API_KEY;
+    if (v) out.FOOTBALL_API_KEY = v;
+  }
   if (!out.COOKIE_SECURE) out.COOKIE_SECURE = 'true'; // Netlify always serves https
   return out;
 }
