@@ -1,5 +1,6 @@
-// football-data.org treats dateTo as exclusive: every day in the range must fall
-// before some request's dateTo, and no request may span more than 10 days.
+// Days on a request's edge went missing in production, so every day in the range must
+// fall strictly inside some request (after its dateFrom and before its dateTo), and no
+// request may span more than 10 days.
 import test from 'node:test';
 import assert from 'node:assert';
 import { fetchFixtures } from '../../server/providers/football-data.mjs';
@@ -12,7 +13,7 @@ test('football-data requests cover every day, including chunk ends', async () =>
   const DAY = 86400e3;
   for (let t = Date.parse('2026-11-26'); t <= Date.parse('2026-12-20'); t += DAY) {
     const day = new Date(t).toISOString().slice(0, 10);
-    assert.ok(ranges.some(([f, to]) => f <= day && day < to), 'day not fetched: ' + day);
+    assert.ok(ranges.some(([f, to]) => f < day && day < to), 'day not fetched: ' + day);
   }
   for (const [f, to] of ranges) assert.ok((Date.parse(to) - Date.parse(f)) / DAY <= 10, 'range too long: ' + f + '..' + to);
 });
