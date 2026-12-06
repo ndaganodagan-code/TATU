@@ -38,7 +38,9 @@
   const now = () => Date.now() + (db ? (db.live ? db.serverOffset || 0 : db.clockOffset) : 0);
   const uid = p => p + '_' + Math.random().toString(36).slice(2, 8) + (db ? (db.seq++).toString(36) : '');
   // Public pools at some entry levels use only their first N matches (config: publicPoolMatchCaps).
-  const capFixtures = (fx, fee) => { const n = +((C.publicPoolMatchCaps || {})[fee]) || 0; const s = [...fx].sort((a, b) => a.kickoff - b.kickoff); return n > 0 ? s.slice(0, n) : s; };
+  // The admin chooses these matches; the demo's sample pools use the earliest kick-offs.
+  const matchCap = fee => +((C.publicPoolMatchCaps || {})[fee]) || 0;
+  const capFixtures = (fx, fee) => { const n = matchCap(fee); const s = [...fx].sort((a, b) => a.kickoff - b.kickoff); return n > 0 ? s.slice(0, n) : s; };
   function fail(msg) { const e = new Error(msg); e.userFacing = true; throw e; }
   // Live mode (site connected to the TATU server): the page keeps a copy of the server's data
   // under its own key, so sample data never mixes with real accounts, pools or groups.
@@ -579,18 +581,21 @@
         const a = requireAdmin(); const gw = q.gw(gwId); if (!gw) fail('Choose a game week.');
         const fx = [...new Set(fixtureIds)].map(q.fixture);
         if (!fx.length || fx.some(f => !f || f.gwId !== gw.id || !f.published || f.suspended || f.status !== 'scheduled')) fail('Choose published, scheduled fixtures from this game week.');
-        if (fx.length < C.rules.minFixturesPerPool) fail('A pool needs at least ' + C.rules.minFixturesPerPool + ' matches. You chose ' + fx.length + '.');
-        const lockAt = E.lockTime(fx, C.rules.lockLeadMinutes); if (lockAt <= now()) fail('The first fixture kicks off too soon.');
-        const all = q.gwFixtures(gw.id).filter(f => f.published && !f.suspended && f.status === 'scheduled').length;
-        const label = fx.length < all ? cleanText(subsetLabel || ('Subset: ' + fx.length + ' of ' + all + ' fixtures'), 80, 'Subset label', 3) : '';
         levels = levels.map(Number).filter(l => C.publicEntryLevels.includes(l));
         if (!levels.length) fail('Choose at least one entry level.');
+        // Levels with a match limit (UGX 20,000 and 50,000) take at most that many of the
+        // admin's chosen matches; the other levels need the usual minimum.
+        levels.forEach(l => { if (matchCap(l) && fx.length > matchCap(l)) fail('UGX ' + l.toLocaleString('en-UG') + ' pools take at most ' + matchCap(l) + ' matches. You chose ' + fx.length + '.'); });
+        if (levels.some(l => !matchCap(l)) && fx.length < C.rules.minFixturesPerPool) fail('A pool needs at least ' + C.rules.minFixturesPerPool + ' matches. You chose ' + fx.length + '.');
+        const lockAt = E.lockTime(fx, C.rules.lockLeadMinutes); if (lockAt <= now()) fail('The first fixture kicks off too soon.');
+        const all = q.gwFixtures(gw.id).filter(f => f.published && !f.suspended && f.status === 'scheduled').length;
+        const sub = fx.length < all ? cleanText(subsetLabel || ('Subset: ' + fx.length + ' of ' + all + ' fixtures'), 80, 'Subset label', 3) : '';
         const made = levels.map(fee => {
-          const pfx = capFixtures(fx, fee);
-          const p = { id: uid('pool'), type: 'public', groupId: null, gwId: gw.id, name: gw.name + (label ? ' · Special' : '') + ' · UGX ' + fee.toLocaleString('en-UG'), entryFee: fee, fixtureIds: pfx.map(f => f.id), subsetLabel: label, lockAt: E.lockTime(pfx, C.rules.lockLeadMinutes), rules: { ...C.rules }, suspended: false, settlement: null, createdBy: a.id, createdAt: now(), published: true };
+          const label = matchCap(fee) && !subsetLabel ? '' : sub;
+          const p = { id: uid('pool'), type: 'public', groupId: null, gwId: gw.id, name: gw.name + (label ? ' · Special' : '') + ' · UGX ' + fee.toLocaleString('en-UG'), entryFee: fee, fixtureIds: fx.map(f => f.id), subsetLabel: label, lockAt, rules: { ...C.rules }, suspended: false, settlement: null, createdBy: a.id, createdAt: now(), published: true };
           db.pools.push(p); return p;
         });
-        audit(a.id, 'pool.create', made.map(p => p.id).join(','), { levels, fixtures: fx.length, subsetLabel: label, rules: C.rules }); save(); return made;
+        audit(a.id, 'pool.create', made.map(p => p.id).join(','), { levels, fixtures: fx.length, subsetLabel: sub, rules: C.rules }); save(); return made;
       },
       suspendPool(id, on, reason) {
         const a = requireAdmin(); const p = q.pool(id); if (!p) fail('Not found'); if (p.settlement) fail('Settled pools are read-only.');
@@ -664,16 +669,17 @@
         } else if (x.status === 'final') f.result = f.result && f.result.confirmedAt ? f.result : null; // awarded etc.: admin enters manually
         if (before !== f.status) updated++;
       }
-      // Auto-create the six public entry-level pools for each provider week that has
+      // Auto-create the public entry-level pools (all but the match-limited levels) for each provider week that has
       // enough upcoming matches (config: footballData.autoCreatePublicPools).
       if (C.footballData.autoCreatePublicPools) for (const w of feed.gameWeeks) {
         const gid = 'pv-' + w.id;
-        if (db.pools.some(p => p.gwId === gid && p.type === 'public')) continue;
+        if (db.pools.some(p => p.gwId === gid && p.type === 'public' && p.createdBy === 'provider')) continue;
         const fx = q.gwFixtures(gid).filter(f => f.published && !f.suspended && f.status === 'scheduled' && f.kickoff - C.rules.lockLeadMinutes * MIN > now());
         if (fx.length < C.rules.minFixturesPerPool) continue;
         const g = q.gw(gid);
-        C.publicEntryLevels.forEach(fee => { const pfx = capFixtures(fx, fee); db.pools.push({ id: 'pool-' + gid + '-' + fee, type: 'public', groupId: null, gwId: gid, name: g.name + ' · UGX ' + fee.toLocaleString('en-UG'), entryFee: fee, fixtureIds: pfx.map(f => f.id), subsetLabel: '', lockAt: E.lockTime(pfx, C.rules.lockLeadMinutes), rules: { ...C.rules }, suspended: false, settlement: null, createdBy: 'provider', createdAt: now(), published: true }); });
-        audit('provider', 'pool.create.auto', gid, { levels: C.publicEntryLevels, fixtures: fx.length });
+        // Levels with a match limit are left for the admin, who chooses their matches.
+        C.publicEntryLevels.filter(fee => !matchCap(fee)).forEach(fee => { const pfx = fx; db.pools.push({ id: 'pool-' + gid + '-' + fee, type: 'public', groupId: null, gwId: gid, name: g.name + ' · UGX ' + fee.toLocaleString('en-UG'), entryFee: fee, fixtureIds: pfx.map(f => f.id), subsetLabel: '', lockAt: E.lockTime(pfx, C.rules.lockLeadMinutes), rules: { ...C.rules }, suspended: false, settlement: null, createdBy: 'provider', createdAt: now(), published: true }); });
+        audit('provider', 'pool.create.auto', gid, { levels: C.publicEntryLevels.filter(fee => !matchCap(fee)), fixtures: fx.length });
       }
       db.feed = { provider: ok(feed.provider), generatedAt: +feed.generatedAt, note: ok(feed.note), fixtures: feed.fixtures.length };
       if (added) audit('provider', 'fixtures.import', feed.provider, { added, updated });

@@ -25,11 +25,10 @@ SELECT public.api_sync_fixtures(jsonb_build_object('provider', 'test',
      'startsAt', (extract(epoch FROM now() - interval '1 day') * 1000)::BIGINT, 'endsAt', (extract(epoch FROM now() + interval '6 days') * 1000)::BIGINT)),
   'fixtures', (SELECT jsonb_agg(jsonb_build_object('providerRef', 't:' || i, 'gwId', 'w20990101', 'league', 'Test League', 'home', 'Home ' || i, 'away', 'Away ' || i,
      'kickoff', (extract(epoch FROM now() + interval '1 day' + i * interval '10 minutes') * 1000)::BIGINT, 'status', 'scheduled')) FROM generate_series(1, 22) i))) AS sync \gset
-SELECT pg_temp.eq((:'sync'::JSONB ->> 'pools_created')::INT, 6, 'six public pools');
+SELECT pg_temp.eq((:'sync'::JSONB ->> 'pools_created')::INT, 4, 'four public pools (UGX 20,000 and 50,000 are left for the admin)');
 SELECT pg_temp.eq((:'sync'::JSONB ->> 'fixtures_created')::INT, 22, 'fixtures created');
 SELECT pg_temp.eq((SELECT count(*) FROM public.pool_fixtures pf JOIN public.pools pl ON pl.id = pf.pool_id WHERE pl.entry_fee_ugx = 10000)::INT, 22, 'UGX 10,000 pool uses every match');
-SELECT pg_temp.eq((SELECT count(*) FROM public.pool_fixtures pf JOIN public.pools pl ON pl.id = pf.pool_id WHERE pl.entry_fee_ugx = 20000)::INT, 10, 'UGX 20,000 pool uses 10 matches');
-SELECT pg_temp.eq((SELECT count(*) FROM public.pool_fixtures pf JOIN public.pools pl ON pl.id = pf.pool_id WHERE pl.entry_fee_ugx = 50000)::INT, 5, 'UGX 50,000 pool uses 5 matches');
+SELECT pg_temp.eq((SELECT count(*) FROM public.pools WHERE entry_fee_ugx IN (20000, 50000))::INT, 0, 'feed makes no UGX 20,000 or 50,000 pool');
 SELECT id AS pool FROM public.pools WHERE entry_fee_ugx = 5000 \gset
 SELECT pg_temp.eq(public.pool_state(:'pool'), 'open', 'state open');
 
@@ -112,8 +111,17 @@ SELECT jsonb_agg(id ORDER BY kickoff_at) AS cup20 FROM (SELECT id, kickoff_at FR
 SELECT pg_temp.expect_fail(format($q$ SELECT public.api_admin_create_public_pools(jsonb_build_object('admin_id', %L, 'game_week_id', %L, 'fixture_ids', %L::JSONB, 'levels', '[1000]'::JSONB)) $q$, :'A', :'gw'::JSONB ->> 'id', :'cup19'), 'at least 20');
 SELECT pg_temp.expect_fail(format($q$ SELECT public.api_admin_create_public_pools(jsonb_build_object('admin_id', %L, 'game_week_id', %L, 'fixture_ids', %L::JSONB, 'levels', '[1234]'::JSONB)) $q$, :'A', :'gw'::JSONB ->> 'id', :'cup20'), 'published list');
 SELECT public.api_admin_create_public_pools(jsonb_build_object('admin_id', :'A', 'game_week_id', :'gw'::JSONB ->> 'id', 'fixture_ids', :'cup20'::JSONB, 'levels', '[1000, 2000]'::JSONB)) AS made \gset
-SELECT public.api_admin_create_public_pools(jsonb_build_object('admin_id', :'A', 'game_week_id', :'gw'::JSONB ->> 'id', 'fixture_ids', :'cup20'::JSONB, 'levels', '[50000]'::JSONB)) AS made50 \gset
-SELECT pg_temp.eq((SELECT count(*) FROM public.pool_fixtures WHERE pool_id = (:'made50'::JSONB -> 'pools' ->> 0)::UUID)::INT, 5, 'admin UGX 50,000 pool uses 5 matches');
+-- UGX 20,000 / 50,000: the admin chooses up to 10 / 5 matches
+SELECT jsonb_agg(id) AS pick5 FROM (SELECT id FROM public.fixtures WHERE game_week_id = :'gw'::JSONB ->> 'id' ORDER BY kickoff_at DESC LIMIT 5) x \gset
+SELECT jsonb_agg(id) AS pick10 FROM (SELECT id FROM public.fixtures WHERE game_week_id = :'gw'::JSONB ->> 'id' ORDER BY kickoff_at DESC LIMIT 10) x \gset
+SELECT pg_temp.expect_fail(format($q$ SELECT public.api_admin_create_public_pools(jsonb_build_object('admin_id', %L, 'game_week_id', %L, 'fixture_ids', %L::JSONB, 'levels', '[50000]'::JSONB)) $q$, :'A', :'gw'::JSONB ->> 'id', :'pick10'), 'UGX 50,000 pools take at most 5 matches');
+SELECT pg_temp.expect_fail(format($q$ SELECT public.api_admin_create_public_pools(jsonb_build_object('admin_id', %L, 'game_week_id', %L, 'fixture_ids', %L::JSONB, 'levels', '[20000]'::JSONB)) $q$, :'A', :'gw'::JSONB ->> 'id', :'cup20'), 'at most 10');
+SELECT pg_temp.expect_fail(format($q$ SELECT public.api_admin_create_public_pools(jsonb_build_object('admin_id', %L, 'game_week_id', %L, 'fixture_ids', %L::JSONB, 'levels', '[1000, 20000]'::JSONB)) $q$, :'A', :'gw'::JSONB ->> 'id', :'pick10'), 'at least 20');
+SELECT public.api_admin_create_public_pools(jsonb_build_object('admin_id', :'A', 'game_week_id', :'gw'::JSONB ->> 'id', 'fixture_ids', :'pick5'::JSONB, 'levels', '[50000]'::JSONB)) AS made50 \gset
+SELECT pg_temp.eq((SELECT count(*) FROM public.pool_fixtures WHERE pool_id = (:'made50'::JSONB -> 'pools' ->> 0)::UUID AND fixture_id IN (SELECT (jsonb_array_elements_text(:'pick5'::JSONB))::BIGINT))::INT, 5, 'admin UGX 50,000 pool has the 5 chosen matches');
+SELECT pg_temp.eq((SELECT name FROM public.pools WHERE id = (:'made50'::JSONB -> 'pools' ->> 0)::UUID), 'Cup week · UGX 50,000', 'UGX 50,000 pool name');
+SELECT public.api_admin_create_public_pools(jsonb_build_object('admin_id', :'A', 'game_week_id', :'gw'::JSONB ->> 'id', 'fixture_ids', :'pick10'::JSONB, 'levels', '[20000]'::JSONB)) AS made20 \gset
+SELECT pg_temp.eq((SELECT count(*) FROM public.pool_fixtures WHERE pool_id = (:'made20'::JSONB -> 'pools' ->> 0)::UUID)::INT, 10, 'admin UGX 20,000 pool has 10 matches');
 SELECT pg_temp.eq(jsonb_array_length(:'made'::JSONB -> 'pools'), 2, 'two hand-made pools');
 SELECT :'made'::JSONB -> 'pools' ->> 0 AS cup \gset
 SELECT pg_temp.eq((SELECT name FROM public.pools WHERE id = :'cup'), 'Cup week · 20 of 21 matches · UGX 1,000', 'subset pool name');
