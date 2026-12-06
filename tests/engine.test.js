@@ -94,3 +94,9 @@ test('home results: only finished games from each league\'s current match week',
   ];
   assert.deepEqual(E.currentWeekResults(list, now).map(x => x.id), ['pl15b', 'pl15a', 'cl2', 'sa13b', 'sa13']);
 });
+
+test('results are grouped by league, big five first', () => {
+  const f = (id, league) => ({ id, league });
+  const g = E.groupByLeague([f(1, 'UEFA Champions League'), f(2, 'Serie A'), f(3, 'Premier League'), f(4, ''), f(5, 'Serie A'), f(6, 'Eredivisie')]);
+  assert.deepEqual(g.map(x => [x.league, x.fixtures.map(y => y.id)]), [['Premier League', [3]], ['Serie A', [2, 5]], ['Eredivisie', [6]], ['UEFA Champions League', [1]], ['', [4]]]);
+});

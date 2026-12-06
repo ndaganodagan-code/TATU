@@ -179,6 +179,10 @@ input[type=color] { padding: 4px; width: 64px }
 
 /* ---------- fixtures ---------- */
 .fxlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 0 }
+.lg-group { margin-top: 18px }
+.lg-group:first-of-type { margin-top: 12px }
+.lg-head { margin: 0 0 4px; font-size: 1rem }
+.lg-group .fx-meta .lg { display: none }
 .fx { display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 4px 12px; padding: 12px 0; border-bottom: 1px solid var(--line) }
 .fx:last-child { border-bottom: 0 }
 .fx-when { grid-row: span 2; display: grid; font-size: 13px; color: var(--muted); line-height: 1.3 }

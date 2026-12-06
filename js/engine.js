@@ -165,7 +165,17 @@
     return out.sort((a, b) => b.kickoff - a.kickoff);
   }
 
-  const ENGINE = { currentWeekResults, withdrawalBreakdown, PICKS, PICK_LABEL, VOID_STATUSES, isVoid, outcomeOf, potBreakdown, splitPrize, scoreTicket, rankTickets, lockTime, poolStatus, canEnter, validatePicks, settlePool };
+  /* Groups fixtures by league for display: the big five first (Premier League, La Liga,
+     Serie A, Bundesliga, Ligue 1), then the rest A to Z. Order inside a group is kept. */
+  const LEAGUE_ORDER = ['Premier League', 'La Liga', 'Serie A', 'Bundesliga', 'Ligue 1'];
+  function groupByLeague(fixtures) {
+    const groups = new Map();
+    for (const f of fixtures) { const k = f.league || ''; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(f); }
+    const rank = k => { const i = LEAGUE_ORDER.indexOf(k); return i < 0 ? (k ? LEAGUE_ORDER.length : LEAGUE_ORDER.length + 1) : i; };
+    return [...groups.entries()].sort((a, b) => rank(a[0]) - rank(b[0]) || a[0].localeCompare(b[0])).map(([league, list]) => ({ league, fixtures: list }));
+  }
+
+  const ENGINE = { currentWeekResults, groupByLeague, withdrawalBreakdown, PICKS, PICK_LABEL, VOID_STATUSES, isVoid, outcomeOf, potBreakdown, splitPrize, scoreTicket, rankTickets, lockTime, poolStatus, canEnter, validatePicks, settlePool };
   if (typeof module !== 'undefined' && module.exports) module.exports = ENGINE;
   else root.WPEngine = ENGINE;
 })(typeof window !== 'undefined' ? window : globalThis);

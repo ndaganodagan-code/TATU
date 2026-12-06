@@ -27,6 +27,18 @@ WP.page('index.html', main => {
       ${list.length > first ? `<ul class="fxlist" id="more-${id}" hidden>${list.slice(first).map(f => WP.fixtureRow(f)).join('')}</ul>
       <button class="btn ghost block" style="margin-top:12px" data-more="${id}" aria-expanded="false" aria-controls="more-${id}">See all ${list.length} ${id === 'results' ? 'results' : 'matches'}</button>` : ''}` : `<p class="empty">${empty}</p>`}
     </div>`;
+  // This match week's results, under a heading per league. Each league shows its first
+  // few games; the rest are behind its own "See all".
+  const resultsByLeague = list => `
+    <div class="card"><div class="row between"><h2 style="margin:0">This match week's results</h2>${!realFx ? WP.sampleTag() : ''}</div>
+      ${list.length ? E.groupByLeague(list).map((g, i) => `
+        <section class="lg-group" aria-labelledby="lg-${i}">
+          <h3 id="lg-${i}" class="lg-head">${esc(g.league || 'Other matches')} <span class="muted">· ${g.fixtures.length}</span></h3>
+          <ul class="fxlist">${g.fixtures.slice(0, 3).map(f => WP.fixtureRow(f)).join('')}</ul>
+          ${g.fixtures.length > 3 ? `<ul class="fxlist" id="more-res${i}" hidden>${g.fixtures.slice(3).map(f => WP.fixtureRow(f)).join('')}</ul>
+          <button class="btn ghost small" style="margin-top:8px" data-more="res${i}" aria-expanded="false" aria-controls="more-res${i}">See all ${g.fixtures.length} ${esc(g.league || '')} results</button>` : ''}
+        </section>`).join('') : '<p class="empty">No finished games in this match week yet.</p>'}
+    </div>`;
 
   main.className = '';
   main.innerHTML = `
@@ -72,7 +84,7 @@ WP.page('index.html', main => {
   <section class="wrap">
     <div class="split">
       <div class="stack-gap">
-        ${matchList('results', 'This match week\'s results', results, 5, 'No finished games in this match week yet.')}
+        ${resultsByLeague(results)}
         ${matchList('upcoming', 'Coming up', upcoming, 10, 'No upcoming matches yet.')}
         <p class="fine">Times in East Africa Time (${esc(C.tzLabel)}). ${realFx ? 'Fixtures and scores from ' + esc((WP.db.feed || {}).provider || 'the data provider') + '. Results count after 90 minutes plus stoppage time.' : 'Sample clubs, not real teams.'}</p>
       </div>
