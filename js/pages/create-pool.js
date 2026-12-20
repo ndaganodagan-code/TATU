@@ -4,6 +4,7 @@ WP.page('create-pool.html', main => {
   const me = q.me(), g = q.group(WP.hash());
   if (!me) { main.innerHTML = WP.signInPrompt('create a pool'); return; }
   if (!g || g.ownerId !== me.id) { main.innerHTML = `<section class="card center gate"><h2>Only the group owner can create pools</h2><a class="btn primary" href="groups.html">Your groups</a></section>`; return; }
+  const F = C.privatePoolFee, FEES = [1000, 2000, 5000, 10000, 20000, 50000].filter(v => v >= F.min && v <= F.max);
   const now = WP.now(), MIN = C.rules.minFixturesPrivatePool || C.rules.minFixturesPerPool;
   const avail = f => f.published && !f.suspended && f.status === 'scheduled' && f.kickoff - C.rules.lockLeadMinutes * 60000 > now;
   const gws = db.gameWeeks.filter(w => q.gwFixtures(w.id).some(avail)).sort((a, b) => a.number - b.number);
@@ -19,11 +20,19 @@ WP.page('create-pool.html', main => {
       const before = cn.textContent;
       cn.textContent = chosen.length + (chosen.length < MIN ? ' / ' + MIN : '');
       ct.textContent = chosen.length < MIN ? 'ticked · ' + (MIN - chosen.length) + ' more needed' : 'matches ticked · ready';
-      main.querySelector('#cpGo').classList.toggle('dim', chosen.length < MIN);
+      
       if (before !== cn.textContent) { cn.classList.remove('bump'); void cn.offsetWidth; cn.classList.add('bump'); }
     }
     const lock = chosen.length ? E.lockTime(chosen, C.rules.lockLeadMinutes) : null;
-    const validFee = Number.isSafeInteger(st.fee) && st.fee >= C.privatePoolFee.min && st.fee <= C.privatePoolFee.max && st.fee % C.privatePoolFee.step === 0;
+    const validFee = Number.isSafeInteger(st.fee) && st.fee >= F.min && st.fee <= F.max && st.fee % F.step === 0;
+    const go = main.querySelector('#cpGo'); if (go) go.classList.toggle('dim', chosen.length < MIN || !validFee);
+    const sum = main.querySelector('#feeSum');
+    if (sum) {
+      sum.className = 'feesum' + (validFee ? '' : ' bad');
+      sum.innerHTML = validFee ? `Each player pays <b>${fmt.ugx(st.fee)}</b> · pot if all ${members} members enter <b class="gold">${fmt.ugx(st.fee * members)}</b>`
+        : !Number.isSafeInteger(st.fee) || st.fee <= 0 ? 'Enter an amount in whole shillings.' : st.fee < F.min ? `The lowest entry fee is ${fmt.ugx(F.min)}.` : st.fee > F.max ? `The highest entry fee is ${fmt.ugx(F.max)}.` : `Use a multiple of ${fmt.ugx(F.step)}, such as ${fmt.ugx(Math.round(st.fee / F.step) * F.step || F.step)}.`;
+      main.querySelectorAll('[data-fee]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.fee === st.fee)));
+    }
     main.querySelector('#pv').innerHTML = `<h3>Preview</h3><dl class="kv"><dt>Matches</dt><dd>${chosen.length}${chosen.length < fxAll.length ? ' of ' + fxAll.length + ' available' : ' (all available)'}${chosen.length < MIN ? '<div class="form-err">Tick at least ' + MIN + ' matches (' + (MIN - chosen.length) + ' more).</div>' : ''}</dd><dt>Locks</dt><dd>${lock ? fmt.when(lock) : '–'}</dd><dt>Visible to</dt><dd>${members} group members only</dd></dl>
       <h3 style="margin-top:14px">If all ${members} members enter</h3>${validFee ? WP.breakdown({ entryFee: st.fee, rules: C.rules }, members) : '<p class="form-err">Enter a valid entry fee to see the breakdown.</p>'}`;
   };
@@ -33,18 +42,29 @@ WP.page('create-pool.html', main => {
   <div class="split"><form class="card" id="f" novalidate>
     <div class="field"><label for="pn">Pool name</label><input id="pn" maxlength="50" value="${esc(st.name || g.name.split(' ')[0] + ' · ' + q.gw(st.gw).name)}"></div>
     <div class="field"><label for="gw">Game week</label><select id="gw">${gws.map(w => `<option value="${esc(w.id)}" ${w.id === st.gw ? 'selected' : ''}>${esc(w.name)}</option>`).join('')}</select></div>
-    <div class="field"><label for="fee">Entry fee (UGX)</label><input id="fee" inputmode="numeric" value="${st.fee}"><small>Whole shillings from ${fmt.ugx(C.privatePoolFee.min)} to ${fmt.ugx(C.privatePoolFee.max)}, in steps of ${fmt.ugx(C.privatePoolFee.step)}.</small>
-      <div class="row">${[1000, 2000, 3000, 5000, 10000].map(v => `<button type="button" class="btn small ghost" data-fee="${v}">${fmt.ugx(v)}</button>`).join('')}</div></div>
+    <fieldset class="field feepick"><legend>Entry fee per player</legend>
+      <p class="fine" style="margin:0 0 10px">You decide how much each member pays to enter. Every entry goes into the prize pot.</p>
+      <div class="chips" role="group" aria-label="Quick amounts">${FEES.map(v => `<button type="button" class="chipbtn" data-fee="${v}" aria-pressed="${v === st.fee}">${fmt.ugx(v)}</button>`).join('')}</div>
+      <div class="stepper"><button type="button" class="btn ghost" data-step="-1" aria-label="Lower by ${fmt.ugx(F.step)}">−</button>
+        <label class="amt"><span>UGX</span><input id="fee" inputmode="numeric" autocomplete="off" aria-describedby="feeHelp" value="${Number.isSafeInteger(st.fee) ? st.fee.toLocaleString('en-US') : ''}"></label>
+        <button type="button" class="btn ghost" data-step="1" aria-label="Raise by ${fmt.ugx(F.step)}">+</button></div>
+      <small id="feeHelp">Any amount from ${fmt.ugx(F.min)} to ${fmt.ugx(F.max)}, in steps of ${fmt.ugx(F.step)}.</small>
+      <div class="feesum" id="feeSum" aria-live="polite"></div>
+    </fieldset>
     <fieldset style="border:0;padding:0;margin:0 0 14px"><legend style="font-weight:600;margin-bottom:6px">Fixtures <button type="button" class="linkbtn fine" id="all">Select all</button> · <button type="button" class="linkbtn fine" id="none">Clear</button></legend>
-      <ul class="list">${fxAll.map(f => `<li><label class="check" style="width:100%"><input type="checkbox" value="${esc(f.id)}" ${st.sel.has(f.id) ? 'checked' : ''}><span class="grow"><b>${esc(f.home)} v ${esc(f.away)}</b><div class="sub">${fmt.when(f.kickoff)}${f.league ? ' · ' + esc(f.league) : ''}</div></span></label></li>`).join('')}</ul></fieldset>
+      <ul class="list fxpick">${fxAll.map(f => `<li><label class="check" style="width:100%"><input type="checkbox" value="${esc(f.id)}" ${st.sel.has(f.id) ? 'checked' : ''}><span class="grow"><b>${esc(f.home)} v ${esc(f.away)}</b><div class="sub">${fmt.when(f.kickoff)}${f.league ? ' · ' + esc(f.league) : ''}</div></span></label></li>`).join('')}</ul></fieldset>
     <p class="form-err" id="err" role="alert"></p>
     <div class="dockbar"><div class="txt"><b id="cpN">0 / ${MIN}</b><span id="cpT">matches ticked</span></div><button class="btn primary" id="cpGo">Create pool ${WP.icon('arrow')}</button></div>
   </form><aside class="sticky"><section class="card" id="pv"></section></aside></div>`;
   const f = main.querySelector('#f');
   f.querySelector('#gw').onchange = e => { st.gw = e.target.value; st.sel = null; st.name = ''; WP.redraw(); };
-  f.querySelector('#fee').oninput = e => { st.fee = Number(e.target.value.replace(/[,\s]/g, '')); render(); };
+  const feeIn = f.querySelector('#fee');
+  const setFee = v => { st.fee = v; feeIn.value = Number.isSafeInteger(v) ? v.toLocaleString('en-US') : ''; render(); };
+  feeIn.oninput = e => { const raw = e.target.value.replace(/[,\s]/g, ''); st.fee = raw === '' ? NaN : Number(raw); render(); };
+  feeIn.onblur = () => { if (Number.isSafeInteger(st.fee)) feeIn.value = st.fee.toLocaleString('en-US'); };
+  f.querySelectorAll('[data-step]').forEach(b => b.onclick = () => { const cur = Number.isSafeInteger(st.fee) ? Math.round(st.fee / F.step) * F.step : F.min; setFee(Math.min(F.max, Math.max(F.min, cur + F.step * +b.dataset.step))); });
   f.querySelector('#pn').oninput = e => { st.name = e.target.value; };
-  f.querySelectorAll('[data-fee]').forEach(b => b.onclick = () => { st.fee = +b.dataset.fee; f.querySelector('#fee').value = st.fee; render(); });
+  f.querySelectorAll('[data-fee]').forEach(b => b.onclick = () => setFee(+b.dataset.fee));
   f.querySelectorAll('.list input').forEach(i => i.onchange = () => { i.checked ? st.sel.add(i.value) : st.sel.delete(i.value); render(); });
   f.querySelector('#all').onclick = () => { fxAll.forEach(x => st.sel.add(x.id)); WP.redraw(); };
   f.querySelector('#none').onclick = () => { st.sel.clear(); WP.redraw(); };

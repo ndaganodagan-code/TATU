@@ -138,7 +138,7 @@
     header.innerHTML =
       '<a class="skip" href="#main">Skip to content</a>' +
       (WP.db.live ? '<div class="ribbon" role="note"><strong>Play money</strong><span>Simulated UGX only · No real money or payable prizes' + (WP.db.feed ? '<span class="rb-x"> · Fixtures and scores from ' + esc(WP.db.feed.provider) + '</span>' : '') + '</span></div>' :
-      '<div class="ribbon" role="note"><strong>Demo mode</strong><span>Simulated UGX only · No real money or payable prizes · ' + (WP.db.feed ? 'Fixtures and scores from ' + esc(WP.db.feed.provider) + ' · Sample players' : 'Sample fixtures and players') + '</span>' + (off ? '<span class="clock">Demo clock +' + Math.round(off / 3600e3) + 'h</span>' : '') + '</div>') +
+      '<div class="ribbon" role="note"><strong>Demo mode</strong><span>Simulated UGX only · No real money or payable prizes<span class="rb-x"> · ' + (WP.db.feed ? 'Fixtures and scores from ' + esc(WP.db.feed.provider) + ' · Sample players' : 'Sample fixtures and players') + '</span></span>' + (off ? '<span class="clock">Demo clock +' + Math.round(off / 3600e3) + 'h</span>' : '') + '</div>') +
       '<header class="top"><div class="top-in">' +
       '<a class="brand" href="index.html"><img src="' + esc(C.brand.logoMark) + '" alt="" width="36" height="36"><span>' + esc(C.brand.name) + '</span></a>' +
       '<nav class="mainnav" aria-label="Main">' + NAV.map(n => '<a href="' + n[0] + '"' + (active === n[0] ? ' aria-current="page"' : '') + '>' + n[1] + '</a>').join('') + (me && me.role === 'admin' ? '<a href="admin.html"' + (active === 'admin.html' ? ' aria-current="page"' : '') + '>Admin</a>' : '') + '</nav>' +
