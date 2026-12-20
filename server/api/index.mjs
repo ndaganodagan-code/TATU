@@ -5,8 +5,9 @@
 // password only. Supabase Auth stores the account and the hashed password.
 // Sessions live in HttpOnly cookies, so page scripts never see a token.
 import { createSupabase, SupabaseError } from './supabase.mjs';
-import { send, readJson, parseCookies, cookie, rateLimiter, clientIp } from './http.mjs';
+import { send, readJson, readRaw, parseCookies, cookie, rateLimiter, clientIp } from './http.mjs';
 import * as v from './validate.mjs';
+import { createNylonPay, NylonPayError, toUpdate } from '../payments/nylonpay.mjs';
 
 const AT = 'tatu_at', RT = 'tatu_rt';
 const REFRESH_MAX_AGE = 30 * 86400;
@@ -24,6 +25,11 @@ export function createApi(env) {
   const identity = phone => identityMode === 'phone' ? { phone } : { email: phone.slice(1) + '@' + aliasDomain };
   const minAge = +(env.MIN_AGE || 18);
   const withdrawalFeeBps = +(env.WITHDRAWAL_FEE_BPS || 1000);
+  // Real-money payments: only with PAYMENTS_PROVIDER=nylonpay and its keys. The database
+  // setting real_money_enabled must also be true, or every payment function refuses.
+  const payments = (env.PAYMENTS_PROVIDER || '').toLowerCase() === 'nylonpay'
+    ? (env.nylonPay || createNylonPay({ apiKey: env.NYLONPAY_API_KEY, apiSecret: env.NYLONPAY_API_SECRET, webhookSecret: env.NYLONPAY_WEBHOOK_SECRET, baseUrl: env.NYLONPAY_BASE_URL || undefined }))
+    : null;
 
   const loginByIp = rateLimiter({ windowMs: 15 * 60e3, max: +(env.LOGIN_LIMIT_PER_IP || 30) });
   const loginByPhone = rateLimiter({ windowMs: 15 * 60e3, max: +(env.LOGIN_LIMIT_PER_PHONE || 8) });
@@ -68,12 +74,12 @@ export function createApi(env) {
     if (typeof opts === 'function') { handler = opts; opts = {}; }
     const keys = [];
     const re = new RegExp('^' + pattern.replace(/:(\w+)/g, (_, k) => { keys.push(k); return '([^/]+)'; }) + '$');
-    routes.push({ method, re, keys, auth: opts.auth !== false, handler });
+    routes.push({ method, re, keys, auth: opts.auth !== false, raw: opts.raw === true, handler });
   };
   const rpc = (fn, args) => sb.rpc(fn, args);
 
   route('GET', '/api/health', { auth: false }, async () => ({ ok: true }));
-  route('GET', '/api/config', { auth: false }, async () => ({ backend: 'supabase', login: 'phone+password', minAge, realMoneyEnabled: false }));
+  route('GET', '/api/config', { auth: false }, async () => ({ backend: 'supabase', login: 'phone+password', minAge, realMoneyEnabled: !!payments, payments: payments ? 'nylonpay' : null }));
 
   route('POST', '/api/auth/register', { auth: false }, async ({ body, req, res }) => {
     const ip = clientIp(req, trustProxy);
@@ -188,8 +194,59 @@ export function createApi(env) {
     const fee = Math.ceil(amount * withdrawalFeeBps / 10000);
     return { amount, fee, net: amount - fee, fee_bps: withdrawalFeeBps };
   });
-  route('POST', '/api/wallet/withdraw', async () => { throw Object.assign(new Error('Withdrawals are not available: TATU uses simulated funds only.'), { status: 403, userFacing: true }); });
-  route('POST', '/api/wallet/deposit', async () => { throw Object.assign(new Error('Deposits are not available: TATU uses simulated funds only.'), { status: 403, userFacing: true }); });
+  const noPayments = () => { throw Object.assign(new Error('Deposits and withdrawals are not available yet.'), { status: 403, userFacing: true }); };
+  const providerError = e => Object.assign(new Error(e.message || 'The payment could not be started'), { status: 400, userFacing: true });
+  // Records the request in the database first (a withdrawal leaves the balance at once), then asks Nylon Pay.
+  // A clear refusal fails the request (a withdrawal goes back to the balance). If Nylon Pay can't be reached the
+  // request stays open, because it may still have gone through; the status check settles it later.
+  async function startPayment(kind, uid, body) {
+    if (!payments) noPayments();
+    const amount = v.int(body.amount, 'amount', { min: 1, max: 100_000_000 });
+    const r = await rpc(kind === 'deposit' ? 'api_payment_start_deposit' : 'api_payment_start_withdrawal', { user_id: uid, amount });
+    const req = { reference: r.id, phone: r.phone, name: r.full_name };
+    try {
+      const t = kind === 'deposit'
+        ? await payments.collect({ ...req, amount: r.amount, description: 'TATU wallet deposit' })
+        : await payments.payout({ ...req, amount: r.payout, description: 'TATU wallet withdrawal' });
+      const u = toUpdate(r.id, t, 'start');
+      return u.status ? rpc('api_payment_update', u) : rpc('api_payment_get', { user_id: uid, reference: r.id });
+    } catch (e) {
+      if (!(e instanceof NylonPayError)) throw e;
+      if (e.refused) { await rpc('api_payment_update', { reference: r.id, status: 'failed', failure_reason: e.message, source: 'start' }); throw providerError(e); }
+      console.error(new Date().toISOString(), 'nylonpay', kind, r.id, e.type, e.message);
+      return rpc('api_payment_get', { user_id: uid, reference: r.id });
+    }
+  }
+  async function refreshPayment(reference) {
+    const t = await payments.status(reference);
+    const u = toUpdate(reference, t, 'status');
+    return u.status ? rpc('api_payment_update', u) : null;
+  }
+  route('POST', '/api/wallet/deposit', async ({ uid, body }) => startPayment('deposit', uid, body));
+  route('POST', '/api/wallet/withdraw', async ({ uid, body }) => startPayment('withdrawal', uid, body));
+  route('GET', '/api/payments/:id', async ({ uid, params }) => {
+    const ref = v.uuid(params.id);
+    let r = await rpc('api_payment_get', { user_id: uid, reference: ref });
+    if (payments && ['pending', 'processing', 'on_hold'].includes(r.status)) {
+      try { if (await refreshPayment(ref)) r = await rpc('api_payment_get', { user_id: uid, reference: ref }); }
+      catch (e) { if (!(e instanceof NylonPayError)) throw e; }
+    }
+    return r;
+  });
+  // Nylon Pay calls this when a payment changes. Set it in the Nylon Pay dashboard as
+  // https://<site>/api/payments/nylonpay/webhook. Only correctly signed, fresh calls are used.
+  route('POST', '/api/payments/nylonpay/webhook', { auth: false, raw: true }, async ({ body }) => {
+    if (!payments) throw Object.assign(new Error('Not found'), { status: 404, userFacing: true });
+    const msg = payments.verifyWebhook(body.raw, body.headers);
+    if (!msg) throw Object.assign(new Error('Invalid signature'), { status: 401, userFacing: true });
+    const t = msg.payload || {};
+    if (!/^[0-9a-f-]{36}$/i.test(String(t.reference || ''))) return { ok: true, ignored: true };
+    const u = toUpdate(String(t.reference).toLowerCase(), t, 'webhook');
+    if (!u.status) return { ok: true, ignored: true };
+    try { await rpc('api_payment_update', u); }
+    catch (e) { if (e.userFacing && /not found/i.test(e.message)) return { ok: true, ignored: true }; throw e; }
+    return { ok: true };
+  });
 
   route('GET', '/api/game-weeks', async () => rpc('api_game_weeks', {}));
   route('GET', '/api/pools', async ({ uid, query }) => rpc('api_pools', { user_id: uid, game_week_id: query.get('week') || null }));
@@ -285,9 +342,9 @@ export function createApi(env) {
     }
     try {
       // Cross-site requests cannot add custom headers without CORS, which this API never grants.
-      if (req.method !== 'GET' && req.headers['x-tatu'] !== '1') throw Object.assign(new Error('Missing X-TATU header'), { status: 403, userFacing: true });
+      if (req.method !== 'GET' && !match.raw && req.headers['x-tatu'] !== '1') throw Object.assign(new Error('Missing X-TATU header'), { status: 403, userFacing: true });
       const params = Object.fromEntries(match.keys.map((k, i) => [k, decodeURIComponent(match.re.exec(url.pathname)[i + 1])]));
-      const body = await readJson(req);
+      const body = match.raw ? { raw: await readRaw(req), headers: req.headers } : await readJson(req);
       const uid = match.auth ? await authenticate(req, res) : null;
       if (uid && req.method !== 'GET') {
         const lim = writesByUser(uid);
@@ -334,5 +391,22 @@ export function createApi(env) {
     };
   }
 
-  return { handle, syncFeed, feedFromDb };
+  // Asks Nylon Pay about requests that are still open (missed webhooks, timeouts). Run on a schedule.
+  async function reconcilePayments() {
+    if (!payments) return { checked: 0 };
+    const refs = await rpc('api_payments_open', {});
+    let changed = 0, errors = 0;
+    for (const { id, created_at } of refs) {
+      try { const r = await refreshPayment(id); if (r && !r.unchanged) changed++; }
+      catch (e) {
+        // Nylon Pay never received it (the start call failed on the way): close it, which returns a withdrawal.
+        if (e instanceof NylonPayError && e.type === 'not_found' && Date.now() - Date.parse(created_at) > 15 * 60e3) {
+          await rpc('api_payment_update', { reference: id, status: 'failed', failure_reason: 'Nylon Pay has no record of this payment', source: 'reconcile' }); changed++;
+        } else { errors++; console.error('reconcile', id, e.message); }
+      }
+    }
+    return { checked: refs.length, changed, errors };
+  }
+
+  return { handle, syncFeed, feedFromDb, reconcilePayments };
 }

@@ -776,6 +776,7 @@
         const missing = +s.wallet.balance - rows.reduce((x, r) => x + r.amount, 0);
         if (missing) rows.push({ id: 'l-earlier', txn: 't-earlier', at: 0, type: 'demo_credit', account: a, amount: missing, poolId: null, ticketId: null, memo: 'Earlier activity' });
         d.ledger = rows;
+        d.wallet = { realMoney: s.wallet.real_money_enabled === true, payments: s.wallet.payments || [], minDeposit: +s.wallet.min_deposit || 0, minWithdrawal: +s.wallet.min_withdrawal || 0, feeBps: +s.wallet.withdrawal_fee_bps || 0 };
       }
       d.notifications = (s.notifications || []).map(n => ({ id: 'n' + n.id, serverId: n.id, userId: me ? me.id : '', at: t(n.created_at), title: n.title, body: n.body || '', link: String(n.link || '').replace(/\?id=/, '#'), read: !!n.read_at }));
       d.users = [...users.values()];

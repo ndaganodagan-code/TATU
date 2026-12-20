@@ -34,6 +34,16 @@ export function readJson(req, limit = 32 * 1024) {
   });
 }
 
+// Reads the body as raw bytes (for signed webhooks, whose signature covers the exact bytes).
+export function readRaw(req, limit = 64 * 1024) {
+  return new Promise((resolve, reject) => {
+    let size = 0; const chunks = [];
+    req.on('data', c => { size += c.length; if (size <= limit) chunks.push(c); });
+    req.on('end', () => size > limit ? reject(Object.assign(new Error('Request too large'), { status: 413, userFacing: true })) : resolve(Buffer.concat(chunks)));
+    req.on('error', reject);
+  });
+}
+
 export function parseCookies(req) {
   const out = {};
   for (const part of (req.headers.cookie || '').split(';')) {

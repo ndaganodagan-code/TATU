@@ -70,6 +70,10 @@
         await sync(false); const t = q.ticket(r.ticket_id) || { id: r.ticket_id }; return { ...t, revisions: [{}] };
       },
       async demoTopUp() { const me = WP.db.session.userId, before = api.balance(me); await after(call('POST', '/api/wallet/top-up')); return api.balance(me) - before; },
+      // Real money (Nylon Pay). The server refuses unless real money is switched on.
+      async deposit(amount) { return after(call('POST', '/api/wallet/deposit', { amount: Number(amount) })); },
+      async withdraw(amount) { return after(call('POST', '/api/wallet/withdraw', { amount: Number(amount) })); },
+      async paymentStatus(id) { return call('GET', '/api/payments/' + encodeURIComponent(id)); },
       resetBalance() { fail('Use "Add demo credit" instead. Balance resets are not available on the live site.'); },
       async createGroup({ name, description, approvalRequired }) {
         const r = await call('POST', '/api/groups', { name, description, approval_required: !!approvalRequired });
