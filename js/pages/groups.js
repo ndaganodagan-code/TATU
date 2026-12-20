@@ -30,6 +30,7 @@ WP.page('groups.html', main => {
           <div class="field"><label for="gimg">Group image <small>(optional, replaces initials; cropped to a square)</small></label><input id="gimg" type="file" accept="image/png,image/jpeg,image/webp"></div>
           <div class="row" style="margin-bottom:14px"><span id="preview"></span><span class="fine">Badge preview</span></div>
           <label class="check"><input type="checkbox" id="gappr" checked> <span>Owner approves new members before they can see pools</span></label>
+          <label class="check nextstep"><input type="checkbox" id="gnext" checked> <span>Set up the first pool now<span class="sub">Next you pick the matches and how much each member pays to enter (${fmt.ugx(WP_CONFIG.privatePoolFee.min)} to ${fmt.ugx(WP_CONFIG.privatePoolFee.max)}). You can also do this later from the group page.</span></span></label>
           <p class="form-err" id="cerr" role="alert"></p>
           <button class="btn primary">Create group</button>
         </form></section>
@@ -47,7 +48,7 @@ WP.page('groups.html', main => {
   main.querySelector('#cf').onsubmit = e => {
     e.preventDefault();
     const btn = e.submitter || main.querySelector('#cf button[type=submit], #cf button'); if (btn) btn.disabled = true;
-    Promise.resolve().then(() => api.createGroup({ name: main.querySelector('#gname').value, description: main.querySelector('#gdesc').value, initials: main.querySelector('#gini').value, color: main.querySelector('[name=gcol]:checked').value, image, approvalRequired: main.querySelector('#gappr').checked })).then(g => { location.href = 'group.html#' + g.id; },
+    Promise.resolve().then(() => api.createGroup({ name: main.querySelector('#gname').value, description: main.querySelector('#gdesc').value, initials: main.querySelector('#gini').value, color: main.querySelector('[name=gcol]:checked').value, image, approvalRequired: main.querySelector('#gappr').checked })).then(g => { location.href = (main.querySelector('#gnext').checked ? 'create-pool.html#' : 'group.html#') + g.id; },
       x => { if (btn) btn.disabled = false; main.querySelector('#cerr').textContent = x.userFacing ? x.message : 'Something went wrong.'; });
   };
   main.querySelector('#jf').onsubmit = e => { e.preventDefault(); location.href = 'join.html#' + encodeURIComponent(main.querySelector('#code').value.trim().toUpperCase()); };
