@@ -12,6 +12,10 @@ if (env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY) {
   const { createApi } = await import('./api/index.mjs');
   api = createApi(env);
   console.log('Supabase API on: players sign up and log in with phone number and password.');
+  if ((env.PAYMENTS_PROVIDER || '').toLowerCase() === 'nylonpay') {
+    console.log('Nylon Pay payments on: open requests are re-checked every 5 minutes.');
+    setInterval(() => api.reconcilePayments().catch(e => console.error('payment check failed:', e.message)), 5 * 60e3).unref();
+  }
 } else {
   console.log('Supabase is not configured: the site runs as an in-browser demo. See docs/BACKEND.md.');
 }
