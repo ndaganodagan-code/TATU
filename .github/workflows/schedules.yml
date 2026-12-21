@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     env:
-      SITE: ${{ vars.TATU_SITE_URL || 'https://tatuuganda.vercel.app' }}
+      SITE: ${{ vars.TATU_SITE_URL || 'https://tatu-dun.vercel.app' }}
       CRON_SECRET: ${{ secrets.CRON_SECRET }}
     steps:
       - name: Check settings
