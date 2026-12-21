@@ -49,3 +49,16 @@ test('webhooks need the right signature and a fresh timestamp', () => {
   assert.equal(verifyWebhook(Buffer.from(raw + ' '), { 'x-nylon-signature': sig }, 'sec', now), null);
   assert.equal(verifyWebhook(Buffer.from(raw), { 'x-nylon-signature': sig }, 'sec', now + 10 * 60e3), null);
 });
+
+test('calls Nylon Pay as a server: no browser-style headers', async () => {
+  const { createServer } = await import('node:http');
+  let seen;
+  const srv = createServer((req, res) => { seen = req.headers; req.resume(); req.on('end', () => { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ status: true, data: { accessToken: 't', expiresIn: 3600, status: 'pending' } })); }); });
+  await new Promise(r => srv.listen(0, r));
+  const np = createNylonPay({ apiKey: 'npk_test_x', apiSecret: 'nps_test_y', baseUrl: 'http://127.0.0.1:' + srv.address().port + '/api/services' });
+  assert.equal((await np.status('r1')).status, 'pending'); // default transport: serverPost
+  srv.close();
+  for (const h of Object.keys(seen)) assert.ok(!/^sec-fetch|^origin$|^referer$/.test(h), 'browser header sent: ' + h);
+  assert.equal(seen['accept-language'], undefined);
+  assert.equal(seen['user-agent'], 'tatu-server/1.0');
+});

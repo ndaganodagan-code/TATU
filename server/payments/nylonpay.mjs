@@ -4,9 +4,33 @@
 // Keys stay on the server: NYLONPAY_API_KEY (npk_...), NYLONPAY_API_SECRET (nps_...),
 // NYLONPAY_WEBHOOK_SECRET (the webhook signing secret from the Nylon Pay dashboard).
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { request as httpsRequest } from 'node:https';
+import { request as httpRequest } from 'node:http';
 
 export const DEFAULT_BASE_URL = 'https://api.nylonpay.com/api/services';
 export const STATUSES = ['pending', 'processing', 'on_hold', 'successful', 'failed', 'cancelled'];
+
+// Plain server-side HTTPS POST. Node's built-in fetch adds browser-style headers
+// (sec-fetch-mode, accept-language: *) that Nylon Pay treats as a browser call and refuses
+// ("This API cannot be called from a browser"), so it is not used here.
+export function serverPost(url, { headers = {}, body = '', timeoutMs = 30000 } = {}) {
+  return new Promise((resolve, reject) => {
+    const u = new URL(url);
+    const req = (u.protocol === 'http:' ? httpRequest : httpsRequest)({ hostname: u.hostname, port: u.port || undefined, path: u.pathname + u.search, method: 'POST',
+      headers: { 'User-Agent': 'tatu-server/1.0', Accept: 'application/json', 'Content-Length': Buffer.byteLength(body), ...headers }, timeout: timeoutMs }, res => {
+      const chunks = [];
+      res.on('data', c => chunks.push(c));
+      res.on('end', () => {
+        const text = Buffer.concat(chunks).toString('utf8');
+        resolve({ ok: res.statusCode >= 200 && res.statusCode < 300, status: res.statusCode, json: async () => JSON.parse(text) });
+      });
+      res.on('error', reject);
+    });
+    req.on('timeout', () => req.destroy(new Error('timed out')));
+    req.on('error', reject);
+    req.end(body);
+  });
+}
 
 export class NylonPayError extends Error {
   constructor(message, { type = 'internal', status = 0 } = {}) { super(message); this.type = type; this.httpStatus = status; }
@@ -20,7 +44,7 @@ function parseMessage(raw) {
   return m ? { message: m[1].trim(), type: m[2].toLowerCase() } : { message: String(raw || 'Nylon Pay refused the request'), type: 'internal' };
 }
 
-export function createNylonPay({ apiKey, apiSecret, webhookSecret, baseUrl = DEFAULT_BASE_URL, fetchImpl = fetch, timeoutMs = 30000 }) {
+export function createNylonPay({ apiKey, apiSecret, webhookSecret, baseUrl = DEFAULT_BASE_URL, fetchImpl = serverPost, timeoutMs = 30000 }) {
   if (!/^npk_/.test(apiKey || '') || !/^nps_/.test(apiSecret || '')) throw new Error('Nylon Pay keys are missing or malformed (expected npk_... and nps_...)');
   let token = null, tokenUntil = 0;
 
@@ -29,7 +53,7 @@ export function createNylonPay({ apiKey, apiSecret, webhookSecret, baseUrl = DEF
     if (bearer) headers.Authorization = 'Bearer ' + bearer;
     let r;
     try {
-      r = await fetchImpl(baseUrl, { method: 'POST', headers, body: JSON.stringify({ intent: 'execute', service: 'rest', action, payload }), signal: AbortSignal.timeout(timeoutMs) });
+      r = await fetchImpl(baseUrl, { method: 'POST', headers, body: JSON.stringify({ intent: 'execute', service: 'rest', action, payload }), timeoutMs });
     } catch (e) { throw new NylonPayError('Nylon Pay could not be reached: ' + e.message, { type: 'network' }); }
     let body = null; try { body = await r.json(); } catch { /* not JSON */ }
     if (!r.ok || !body || body.status === false) {
