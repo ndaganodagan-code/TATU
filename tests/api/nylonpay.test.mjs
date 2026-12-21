@@ -62,3 +62,21 @@ test('calls Nylon Pay as a server: no browser-style headers', async () => {
   assert.equal(seen['accept-language'], undefined);
   assert.equal(seen['user-agent'], 'tatu-server/1.0');
 });
+
+test('sandbox setting adds the test options, and nothing when unset', async () => {
+  const { sandboxOptions } = await import('../../server/payments/nylonpay.mjs');
+  assert.deepEqual(sandboxOptions('success'), { testOutcome: 'success' });
+  assert.deepEqual(sandboxOptions(' PIN '), { prompt: 'pin' });
+  assert.deepEqual(sandboxOptions(undefined), {});
+  assert.deepEqual(sandboxOptions('yes'), {});
+  const mk = sandbox => { const f = fakeFetch({ auth: [200, { data: { accessToken: 't', expiresIn: 3600 } }], 'collect-payment': [200, { data: { status: 'pending' } }], 'make-payout': [200, { data: { status: 'pending' } }] });
+    return [createNylonPay({ apiKey: 'npk_test_x', apiSecret: 'nps_test_y', fetchImpl: f, sandbox }), f]; };
+  let [np, f] = mk('success');
+  await np.collect({ reference: 'r', amount: 1000, phone: '+256701000200', name: 'X' });
+  await np.payout({ reference: 'r2', amount: 5000, phone: '+256701000200', name: 'X' });
+  assert.equal(f.sent[1].body.payload.testOutcome, 'success');
+  assert.equal(f.sent[2].body.payload.testOutcome, 'success');
+  [np, f] = mk(undefined);
+  await np.collect({ reference: 'r', amount: 1000, phone: '+256701000200', name: 'X' });
+  assert.ok(!('testOutcome' in f.sent[1].body.payload) && !('prompt' in f.sent[1].body.payload));
+});

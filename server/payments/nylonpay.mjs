@@ -44,7 +44,18 @@ function parseMessage(raw) {
   return m ? { message: m[1].trim(), type: m[2].toLowerCase() } : { message: String(raw || 'Nylon Pay refused the request'), type: 'internal' };
 }
 
-export function createNylonPay({ apiKey, apiSecret, webhookSecret, baseUrl = DEFAULT_BASE_URL, fetchImpl = serverPost, timeoutMs = 30000 }) {
+// Sandbox keys never prompt a real phone. `sandbox` (NYLONPAY_SANDBOX) tells Nylon Pay how a test
+// payment should end: 'success' or 'fail' forces the result, 'pin' waits for the PIN shown on the
+// Nylon Pay dashboard's phone simulator. Leave it unset with live keys: Nylon Pay rejects it there.
+export function sandboxOptions(sandbox) {
+  const v = String(sandbox || '').trim().toLowerCase();
+  if (v === 'success' || v === 'fail') return { testOutcome: v };
+  if (v === 'pin') return { prompt: 'pin' };
+  return {};
+}
+
+export function createNylonPay({ apiKey, apiSecret, webhookSecret, baseUrl = DEFAULT_BASE_URL, fetchImpl = serverPost, timeoutMs = 30000, sandbox }) {
+  const test = sandboxOptions(sandbox);
   if (!/^npk_/.test(apiKey || '') || !/^nps_/.test(apiSecret || '')) throw new Error('Nylon Pay keys are missing or malformed (expected npk_... and nps_...)');
   let token = null, tokenUntil = 0;
 
@@ -80,11 +91,11 @@ export function createNylonPay({ apiKey, apiSecret, webhookSecret, baseUrl = DEF
   return {
     // Sends a mobile money PIN prompt to the customer's phone.
     collect: ({ reference, amount, phone, name, description }) => call('collect-payment', {
-      reference, amount, currency: 'UGX', method: 'mobileMoney', description, customer: { name, phoneNumber: phone }, metadata: { app: 'tatu' } }),
+      reference, amount, currency: 'UGX', method: 'mobileMoney', description, customer: { name, phoneNumber: phone }, metadata: { app: 'tatu' }, ...test }),
     // Sends money to the customer's phone.
     payout: ({ reference, amount, phone, name, description }) => call('make-payout', {
       reference, amount, currency: 'UGX', description, customer: { name, phoneNumber: phone },
-      destination: { phone, accountHolderName: name, accountNumber: phone }, metadata: { app: 'tatu' } }),
+      destination: { phone, accountHolderName: name, accountNumber: phone }, metadata: { app: 'tatu' }, ...test }),
     status: reference => call('get-status', { reference }),
     verifyWebhook: (rawBody, headers) => verifyWebhook(rawBody, headers, webhookSecret)
   };

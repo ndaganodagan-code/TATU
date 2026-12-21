@@ -53,6 +53,9 @@ Only once TATU holds the licence it needs for real-money play in Uganda.
 1. Vercel > Project > Settings > Environment Variables (never in the repo):
    `PAYMENTS_PROVIDER=nylonpay`, `NYLONPAY_API_KEY` (npk_...), `NYLONPAY_API_SECRET` (nps_...),
    `NYLONPAY_WEBHOOK_SECRET`. Use sandbox keys first.
+   Sandbox keys never prompt a real phone. While testing, also set `NYLONPAY_SANDBOX` to `success`
+   (payments are approved automatically), `fail`, or `pin` (approve with the PIN on the Nylon Pay
+   dashboard's phone simulator). **Remove it before switching to live keys**: Nylon Pay rejects it there.
 2. Nylon Pay dashboard: set the webhook URL to `https://<your site>/api/payments/nylonpay/webhook`.
 3. Apply migration `20261220120000_tatu_nylon_pay.sql`.
 4. Settle or refund every open pool, then in the Supabase SQL editor run

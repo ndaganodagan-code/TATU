@@ -28,7 +28,7 @@ export function createApi(env) {
   // Real-money payments: only with PAYMENTS_PROVIDER=nylonpay and its keys. The database
   // setting real_money_enabled must also be true, or every payment function refuses.
   const payments = (env.PAYMENTS_PROVIDER || '').toLowerCase() === 'nylonpay'
-    ? (env.nylonPay || createNylonPay({ apiKey: env.NYLONPAY_API_KEY, apiSecret: env.NYLONPAY_API_SECRET, webhookSecret: env.NYLONPAY_WEBHOOK_SECRET, baseUrl: env.NYLONPAY_BASE_URL || undefined }))
+    ? (env.nylonPay || createNylonPay({ apiKey: env.NYLONPAY_API_KEY, apiSecret: env.NYLONPAY_API_SECRET, webhookSecret: env.NYLONPAY_WEBHOOK_SECRET, baseUrl: env.NYLONPAY_BASE_URL || undefined, sandbox: env.NYLONPAY_SANDBOX }))
     : null;
 
   const loginByIp = rateLimiter({ windowMs: 15 * 60e3, max: +(env.LOGIN_LIMIT_PER_IP || 30) });
