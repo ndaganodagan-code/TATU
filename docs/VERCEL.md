@@ -1,6 +1,6 @@
 # Running TATU on Vercel (free)
 
-Vercel deploys the `main` branch on GitHub automatically, so merging a pull request deploys it.
+Live site: https://tatu-dun.vercel.app (Vercel project `tatu`). Vercel deploys the `main` branch on GitHub automatically, so merging a pull request deploys it.
 There is no framework: `scripts/vercel-build.mjs` copies the pages, styles, scripts and images
 into `public/`, and the files in `api/` run as Vercel Functions (the same server code as the
 local server and the old Netlify functions).
