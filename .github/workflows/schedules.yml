@@ -25,7 +25,9 @@ jobs:
           if [ -z "$CRON_SECRET" ]; then echo "::warning::CRON_SECRET is not set; nothing to do"; fi
       - name: Sync fixtures
         if: env.CRON_SECRET != '' && github.event.schedule != '5-59/10 * * * *'
-        run: curl -fsS --max-time 90 -H "Authorization: Bearer $CRON_SECRET" "$SITE/api/cron/sync-fixtures"
+        run: |
+          curl -fsS --max-time 90 -H "Authorization: Bearer $CRON_SECRET" "$SITE/api/cron/sync-fixtures"
       - name: Check open payments
         if: env.CRON_SECRET != '' && always()
-        run: curl -fsS --max-time 90 -H "Authorization: Bearer $CRON_SECRET" "$SITE/api/cron/reconcile-payments"
+        run: |
+          curl -fsS --max-time 90 -H "Authorization: Bearer $CRON_SECRET" "$SITE/api/cron/reconcile-payments"
