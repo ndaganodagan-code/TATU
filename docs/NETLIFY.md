@@ -1,6 +1,8 @@
 # Running TATU on Netlify (free)
 
-Live site: https://tatuuganda.netlify.app (Netlify project `tatuuganda`, deployed automatically from the `main` branch on GitHub). After changing an environment variable, trigger a new deploy so the functions pick it up.
+**TATU now runs on Vercel: see [VERCEL.md](VERCEL.md).** The Netlify setup below is kept for reference.
+
+Old site: https://tatuuganda.netlify.app (Netlify project `tatuuganda`, deployed automatically from the `main` branch on GitHub). After changing an environment variable, trigger a new deploy so the functions pick it up.
 
 Netlify serves the pages and runs three small functions:
 

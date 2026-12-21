@@ -1,0 +1,31 @@
+# TATU's scheduled jobs on Vercel. Vercel's free plan only allows daily cron jobs,
+# so GitHub runs the schedule and calls the site's protected cron endpoints.
+# Needs the repository secret CRON_SECRET (the same value as CRON_SECRET in Vercel).
+# The site address can be changed with the repository variable TATU_SITE_URL.
+name: Scheduled jobs
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'   # fixtures and scores from football-data.org
+    - cron: '5-59/10 * * * *' # (with the line above: payments every 5 minutes)
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      SITE: ${{ vars.TATU_SITE_URL || 'https://tatuuganda.vercel.app' }}
+      CRON_SECRET: ${{ secrets.CRON_SECRET }}
+    steps:
+      - name: Check settings
+        run: |
+          if [ -z "$CRON_SECRET" ]; then echo "::warning::CRON_SECRET is not set; nothing to do"; fi
+      - name: Sync fixtures
+        if: env.CRON_SECRET != '' && github.event.schedule != '5-59/10 * * * *'
+        run: curl -fsS --max-time 90 -H "Authorization: Bearer $CRON_SECRET" "$SITE/api/cron/sync-fixtures"
+      - name: Check open payments
+        if: env.CRON_SECRET != '' && always()
+        run: curl -fsS --max-time 90 -H "Authorization: Bearer $CRON_SECRET" "$SITE/api/cron/reconcile-payments"

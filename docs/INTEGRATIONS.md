@@ -42,15 +42,15 @@ How it works:
    number. If the payout fails or is cancelled, the full amount goes back to the player.
 3. **Webhook** `POST /api/payments/nylonpay/webhook`: HMAC-SHA256 of the raw body with the webhook
    secret (`x-nylon-signature`), body timestamp within 5 minutes. Repeated deliveries change nothing.
-4. **Status checks**: the wallet page polls open requests, and the scheduled Netlify function
-   `reconcile-payments` (every 5 minutes) asks Nylon Pay about anything still open, in case a webhook
+4. **Status checks**: the wallet page polls open requests, and the scheduled job
+   `api/cron/reconcile-payments` (every 5 minutes) asks Nylon Pay about anything still open, in case a webhook
    was missed.
 5. Limits (database settings): `min_deposit` (1,000), `max_deposit` (5,000,000), `min_withdrawal`
    (5,000 received, Nylon Pay's mobile money minimum), `withdrawal_fee_bps`.
 
 ### Switching it on
 Only once TATU holds the licence it needs for real-money play in Uganda.
-1. Netlify > Site configuration > Environment variables (never in the repo):
+1. Vercel > Project > Settings > Environment Variables (never in the repo):
    `PAYMENTS_PROVIDER=nylonpay`, `NYLONPAY_API_KEY` (npk_...), `NYLONPAY_API_SECRET` (nps_...),
    `NYLONPAY_WEBHOOK_SECRET`. Use sandbox keys first.
 2. Nylon Pay dashboard: set the webhook URL to `https://<your site>/api/payments/nylonpay/webhook`.
